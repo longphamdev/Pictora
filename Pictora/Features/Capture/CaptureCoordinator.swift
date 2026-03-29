@@ -1,0 +1,122 @@
+import AppKit
+import Foundation
+
+@MainActor
+final class CaptureCoordinator {
+    private let permissionService = ScreenRecordingPermissionService()
+    private let preferences: AppPreferences
+    private let historyStore: CaptureHistoryStore
+    private let captureService: ScreenCaptureService
+    private let storageService: LocalStorageService
+    private let ocrService: TextRecognitionService
+    private let clipboardService: ClipboardService
+    private let uploadService: RcloneUploadService
+    private let notificationService: UserNotificationService
+
+    init(
+        preferences: AppPreferences,
+        historyStore: CaptureHistoryStore,
+        captureService: ScreenCaptureService,
+        storageService: LocalStorageService,
+        ocrService: TextRecognitionService,
+        clipboardService: ClipboardService,
+        uploadService: RcloneUploadService,
+        notificationService: UserNotificationService
+    ) {
+        self.preferences = preferences
+        self.historyStore = historyStore
+        self.captureService = captureService
+        self.storageService = storageService
+        self.ocrService = ocrService
+        self.clipboardService = clipboardService
+        self.uploadService = uploadService
+        self.notificationService = notificationService
+    }
+
+    func capture() async {
+        guard permissionService.currentStatus() == .granted else {
+            historyStore.add(
+                CaptureRecord(
+                    imagePath: "Capture blocked",
+                    extractedText: nil,
+                    uploadedRemotePath: nil,
+                    uploadStatus: .failed,
+                    errorMessage: "Screen Recording permission is required before capture can be used."
+                )
+            )
+            return
+        }
+
+        do {
+            let image = try await captureService.captureImage()
+            let imageURL = try storageService.save(image: image, directoryPath: preferences.localSaveDirectory)
+            notificationService.notifyCaptureSaved(localPath: imageURL.path)
+
+            let extractedText = try await handleExtractionIfNeeded(image: image)
+            let uploadOutcome = await handleUploadIfNeeded(fileURL: imageURL)
+
+            historyStore.add(
+                CaptureRecord(
+                    imagePath: imageURL.path,
+                    extractedText: preferences.storeExtractedTextInHistory ? extractedText : nil,
+                    uploadedRemotePath: uploadOutcome.remotePath,
+                    uploadStatus: uploadOutcome.status,
+                    errorMessage: uploadOutcome.errorMessage
+                )
+            )
+        } catch {
+            historyStore.add(
+                CaptureRecord(
+                    imagePath: "Capture failed",
+                    extractedText: nil,
+                    uploadedRemotePath: nil,
+                    uploadStatus: .failed,
+                    errorMessage: error.localizedDescription
+                )
+            )
+        }
+    }
+
+    private func handleExtractionIfNeeded(image: NSImage) async throws -> String? {
+        guard preferences.extractModeEnabled else {
+            return nil
+        }
+
+        let text = try await ocrService.recognizeText(in: image)
+        guard !text.isEmpty else {
+            return nil
+        }
+
+        clipboardService.copy(text: text)
+        return text
+    }
+
+    private func handleUploadIfNeeded(fileURL: URL) async -> UploadOutcome {
+        guard preferences.shouldUploadToCloud else {
+            return UploadOutcome(status: .skipped, remotePath: nil, errorMessage: nil)
+        }
+
+        do {
+            let result = try await uploadService.upload(
+                fileURL: fileURL,
+                executablePath: preferences.rcloneExecutablePath,
+                configPath: preferences.rcloneConfigPath,
+                remotePath: preferences.rcloneRemotePath
+            )
+            notificationService.notifyUploadSuccess(fileName: fileURL.lastPathComponent, remotePath: result.remotePath)
+            return UploadOutcome(status: .uploaded, remotePath: result.remotePath, errorMessage: nil)
+        } catch {
+            notificationService.notifyUploadFailure(
+                fileName: fileURL.lastPathComponent,
+                errorMessage: error.localizedDescription
+            )
+            return UploadOutcome(status: .failed, remotePath: nil, errorMessage: error.localizedDescription)
+        }
+    }
+}
+
+private struct UploadOutcome {
+    let status: Pictora.UploadStatus
+    let remotePath: String?
+    let errorMessage: String?
+}

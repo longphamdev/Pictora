@@ -1,0 +1,465 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 46;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		04DB2E5C24FCBC5862B17151 /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25F27E764B8F6652F53A11F0 /* HistoryView.swift */; };
+		079D76F14C5CCBE2F5C9AD33 /* PictoraApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29729C811CE6D4067F62B21F /* PictoraApp.swift */; };
+		225D004581372271E6FE92A5 /* CaptureRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = 038083EB6BB41CE8DBEA222E /* CaptureRecord.swift */; };
+		26FED1A01962B6929815D460 /* ScreenRecordingPermissionService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7183E33EE736812F2BC8E4F7 /* ScreenRecordingPermissionService.swift */; };
+		27149043EC4C707160C122AD /* RcloneConfigValidator.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7516982DD49F550BA3412A9 /* RcloneConfigValidator.swift */; };
+		29F658C0DDC8D11318EFD9FD /* RcloneUploadService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A29C52BBC96F72F0091D3D4 /* RcloneUploadService.swift */; };
+		2DE52D4B4A9FDB42F7BF02B3 /* ShortcutRecorderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 003E383AF0273E1B067D5A99 /* ShortcutRecorderView.swift */; };
+		2DE77907372D22376FBAA094 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0113328725F237868DD4F326 /* AppState.swift */; };
+		39541CC9143235F0475E6A89 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D7036AC5C9D98E29B9D3E594 /* Assets.xcassets */; };
+		52D0398AE16F89BEDB69156D /* TextRecognitionService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3267D49CB13F8D21A9602E4F /* TextRecognitionService.swift */; };
+		5ADBACD198AD80378DBFB2CA /* ScreenCaptureService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7C5EAA0928EC72EC2528044 /* ScreenCaptureService.swift */; };
+		769D914DFC52D24384DE59DC /* LocalStorageService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 650740C1E53DEBC14F27F2EC /* LocalStorageService.swift */; };
+		7FD6B77437DBF87ACA81A600 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3EC209847442ADB16B35896 /* SettingsView.swift */; };
+		8CBE5CC26B9B0AC3C912D93E /* GlobalHotKeyManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = B886688F8AD280C469D8F82D /* GlobalHotKeyManager.swift */; };
+		8D8C0A8407D83BB15EBB2973 /* AppConfigStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3113622B3EC8A53A333C5387 /* AppConfigStore.swift */; };
+		902BB50EC499E356B349428D /* AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 611B1264EEEDB217DF67C9B4 /* AppConfig.swift */; };
+		98125E4338B84E134A337032 /* MenuBarController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E29692C3E89B9CD09CD1480 /* MenuBarController.swift */; };
+		A3F75D9AB30A1FD2BED8A582 /* AppPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B641E1E345A0D4DE5F43FEE /* AppPreferences.swift */; };
+		A92C30723A9BF65741CE8634 /* ClipboardService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3BB48AE41DC169E327B237E /* ClipboardService.swift */; };
+		AF5A7EB01C211D55C4ED92B8 /* KeyboardShortcut.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3457E171927C26686239A1E /* KeyboardShortcut.swift */; };
+		C01661939C87A37349BF0938 /* CaptureCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52809EBF40C40C18793624D7 /* CaptureCoordinator.swift */; };
+		C26972109CDE87B7B1CB9724 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6D2CBB89AA2E687DCBEDAA6 /* OnboardingView.swift */; };
+		D192267159FD8C615FC08212 /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B6D3FCF331455594213DA866 /* Cocoa.framework */; };
+		E49AA8B69F5D661E8351FCAA /* OnboardingViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C72349D7AC21D81F68882455 /* OnboardingViewModel.swift */; };
+		F17ECD0EF5B57E65FC860646 /* UserNotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65B19E57571B088625658B27 /* UserNotificationService.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		003E383AF0273E1B067D5A99 /* ShortcutRecorderView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ShortcutRecorderView.swift; path = Pictora/Features/Settings/ShortcutRecorderView.swift; sourceTree = "<group>"; };
+		0113328725F237868DD4F326 /* AppState.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppState.swift; path = Pictora/App/AppState.swift; sourceTree = "<group>"; };
+		038083EB6BB41CE8DBEA222E /* CaptureRecord.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CaptureRecord.swift; path = Pictora/Data/CaptureRecord.swift; sourceTree = "<group>"; };
+		25F27E764B8F6652F53A11F0 /* HistoryView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = HistoryView.swift; path = Pictora/Features/History/HistoryView.swift; sourceTree = "<group>"; };
+		29729C811CE6D4067F62B21F /* PictoraApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PictoraApp.swift; path = Pictora/PictoraApp.swift; sourceTree = "<group>"; };
+		3113622B3EC8A53A333C5387 /* AppConfigStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppConfigStore.swift; path = Pictora/Features/Settings/AppConfigStore.swift; sourceTree = "<group>"; };
+		3267D49CB13F8D21A9602E4F /* TextRecognitionService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TextRecognitionService.swift; path = Pictora/Services/OCR/TextRecognitionService.swift; sourceTree = "<group>"; };
+		51D2C8296B703CBD9667FC75 /* Pictora.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Pictora.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		52809EBF40C40C18793624D7 /* CaptureCoordinator.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CaptureCoordinator.swift; path = Pictora/Features/Capture/CaptureCoordinator.swift; sourceTree = "<group>"; };
+		5E29692C3E89B9CD09CD1480 /* MenuBarController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MenuBarController.swift; path = Pictora/App/MenuBar/MenuBarController.swift; sourceTree = "<group>"; };
+		611B1264EEEDB217DF67C9B4 /* AppConfig.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppConfig.swift; path = Pictora/Features/Settings/AppConfig.swift; sourceTree = "<group>"; };
+		650740C1E53DEBC14F27F2EC /* LocalStorageService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LocalStorageService.swift; path = Pictora/Services/Storage/LocalStorageService.swift; sourceTree = "<group>"; };
+		65B19E57571B088625658B27 /* UserNotificationService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = UserNotificationService.swift; path = Pictora/Services/Notifications/UserNotificationService.swift; sourceTree = "<group>"; };
+		7183E33EE736812F2BC8E4F7 /* ScreenRecordingPermissionService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ScreenRecordingPermissionService.swift; path = Pictora/Services/Permissions/ScreenRecordingPermissionService.swift; sourceTree = "<group>"; };
+		7A29C52BBC96F72F0091D3D4 /* RcloneUploadService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RcloneUploadService.swift; path = Pictora/Services/Cloud/RcloneUploadService.swift; sourceTree = "<group>"; };
+		7B641E1E345A0D4DE5F43FEE /* AppPreferences.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppPreferences.swift; path = Pictora/Features/Settings/AppPreferences.swift; sourceTree = "<group>"; };
+		A3457E171927C26686239A1E /* KeyboardShortcut.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = KeyboardShortcut.swift; path = Pictora/Features/Settings/KeyboardShortcut.swift; sourceTree = "<group>"; };
+		A3BB48AE41DC169E327B237E /* ClipboardService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ClipboardService.swift; path = Pictora/Services/Clipboard/ClipboardService.swift; sourceTree = "<group>"; };
+		B6D2CBB89AA2E687DCBEDAA6 /* OnboardingView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = OnboardingView.swift; path = Pictora/Features/Onboarding/OnboardingView.swift; sourceTree = "<group>"; };
+		B6D3FCF331455594213DA866 /* Cocoa.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Cocoa.framework; path = Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.0.sdk/System/Library/Frameworks/Cocoa.framework; sourceTree = DEVELOPER_DIR; };
+		B886688F8AD280C469D8F82D /* GlobalHotKeyManager.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = GlobalHotKeyManager.swift; path = Pictora/App/HotKey/GlobalHotKeyManager.swift; sourceTree = "<group>"; };
+		C72349D7AC21D81F68882455 /* OnboardingViewModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = OnboardingViewModel.swift; path = Pictora/Features/Onboarding/OnboardingViewModel.swift; sourceTree = "<group>"; };
+		C7C5EAA0928EC72EC2528044 /* ScreenCaptureService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ScreenCaptureService.swift; path = Pictora/Services/Capture/ScreenCaptureService.swift; sourceTree = "<group>"; };
+		D7036AC5C9D98E29B9D3E594 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = Pictora/Assets.xcassets; sourceTree = "<group>"; };
+		E7516982DD49F550BA3412A9 /* RcloneConfigValidator.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RcloneConfigValidator.swift; path = Pictora/Services/Cloud/RcloneConfigValidator.swift; sourceTree = "<group>"; };
+		F3EC209847442ADB16B35896 /* SettingsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SettingsView.swift; path = Pictora/Features/Settings/SettingsView.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		C221553C1CDA20CAF729561A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D192267159FD8C615FC08212 /* Cocoa.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		06D8FCC330518A24224D3D6F /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				51D2C8296B703CBD9667FC75 /* Pictora.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		1CC7632DC95B7D546AA530BC /* OS X */ = {
+			isa = PBXGroup;
+			children = (
+				B6D3FCF331455594213DA866 /* Cocoa.framework */,
+			);
+			name = "OS X";
+			sourceTree = "<group>";
+		};
+		C59B4F1A1119B0A4559D89C1 = {
+			isa = PBXGroup;
+			children = (
+				06D8FCC330518A24224D3D6F /* Products */,
+				DE569D9AEDA634A99E8C50F4 /* Frameworks */,
+				D0C34C775DBF01EBFE471CD9 /* Pictora */,
+			);
+			sourceTree = "<group>";
+		};
+		D0C34C775DBF01EBFE471CD9 /* Pictora */ = {
+			isa = PBXGroup;
+			children = (
+				29729C811CE6D4067F62B21F /* PictoraApp.swift */,
+				0113328725F237868DD4F326 /* AppState.swift */,
+				5E29692C3E89B9CD09CD1480 /* MenuBarController.swift */,
+				B886688F8AD280C469D8F82D /* GlobalHotKeyManager.swift */,
+				F3EC209847442ADB16B35896 /* SettingsView.swift */,
+				A3457E171927C26686239A1E /* KeyboardShortcut.swift */,
+				003E383AF0273E1B067D5A99 /* ShortcutRecorderView.swift */,
+				7B641E1E345A0D4DE5F43FEE /* AppPreferences.swift */,
+				3113622B3EC8A53A333C5387 /* AppConfigStore.swift */,
+				611B1264EEEDB217DF67C9B4 /* AppConfig.swift */,
+				52809EBF40C40C18793624D7 /* CaptureCoordinator.swift */,
+				25F27E764B8F6652F53A11F0 /* HistoryView.swift */,
+				B6D2CBB89AA2E687DCBEDAA6 /* OnboardingView.swift */,
+				C72349D7AC21D81F68882455 /* OnboardingViewModel.swift */,
+				038083EB6BB41CE8DBEA222E /* CaptureRecord.swift */,
+				C7C5EAA0928EC72EC2528044 /* ScreenCaptureService.swift */,
+				3267D49CB13F8D21A9602E4F /* TextRecognitionService.swift */,
+				7183E33EE736812F2BC8E4F7 /* ScreenRecordingPermissionService.swift */,
+				650740C1E53DEBC14F27F2EC /* LocalStorageService.swift */,
+				7A29C52BBC96F72F0091D3D4 /* RcloneUploadService.swift */,
+				E7516982DD49F550BA3412A9 /* RcloneConfigValidator.swift */,
+				65B19E57571B088625658B27 /* UserNotificationService.swift */,
+				A3BB48AE41DC169E327B237E /* ClipboardService.swift */,
+				D7036AC5C9D98E29B9D3E594 /* Assets.xcassets */,
+			);
+			name = Pictora;
+			sourceTree = SOURCE_ROOT;
+		};
+		DE569D9AEDA634A99E8C50F4 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				1CC7632DC95B7D546AA530BC /* OS X */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		33C5DB1B01185636D2D1521B /* Pictora */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CF53D157FAB2528752E0C9A4 /* Build configuration list for PBXNativeTarget "Pictora" */;
+			buildPhases = (
+				D3FE98E137660FD1EAD828FC /* Sources */,
+				C221553C1CDA20CAF729561A /* Frameworks */,
+				DB23BE242A8E905674F3452A /* Generate Icons */,
+				FDBEB8A955E35E8DBBEDEFFF /* Resources */,
+				D6A3D3D2E0F84F95A4D6232B /* Refresh App Icon Cache */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Pictora;
+			productName = Pictora;
+			productReference = 51D2C8296B703CBD9667FC75 /* Pictora.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		67C4FC93F6EAB83D61FB4FA6 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				LastSwiftUpdateCheck = 2600;
+				LastUpgradeCheck = 2600;
+			};
+			buildConfigurationList = 61C6AF0AE7148082021383EF /* Build configuration list for PBXProject "Pictora" */;
+			compatibilityVersion = "Xcode 3.2";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = C59B4F1A1119B0A4559D89C1;
+			minimizedProjectReferenceProxies = 0;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 06D8FCC330518A24224D3D6F /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				33C5DB1B01185636D2D1521B /* Pictora */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		FDBEB8A955E35E8DBBEDEFFF /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				39541CC9143235F0475E6A89 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		DB23BE242A8E905674F3452A /* Generate Icons */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/AppIcons/Assets.xcassets/AppIcon.appiconset/1024.png",
+				"$(SRCROOT)/menubar_icon.jpg",
+				"$(SRCROOT)/IconSources/menubar_icon.svg",
+				"$(SRCROOT)/scripts/generate_icons.sh",
+			);
+			name = "Generate Icons";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/GenerateIcons.stamp",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/bash;
+			shellScript = "/bin/bash \"${SRCROOT}/scripts/generate_icons.sh\"\n/bin/mkdir -p \"$(dirname \"$SCRIPT_OUTPUT_FILE_0\")\"\n/usr/bin/touch \"$SCRIPT_OUTPUT_FILE_0\"\n";
+		};
+			D6A3D3D2E0F84F95A4D6232B /* Refresh App Icon Cache */ = {
+				isa = PBXShellScriptBuildPhase;
+				alwaysOutOfDate = 1;
+				buildActionMask = 2147483647;
+				files = (
+				);
+				inputFileListPaths = (
+				);
+				inputPaths = (
+				);
+				name = "Refresh App Icon Cache";
+				outputFileListPaths = (
+				);
+				outputPaths = (
+				);
+				runOnlyForDeploymentPostprocessing = 0;
+				shellPath = /bin/bash;
+				shellScript = "APP_PATH=\"${BUILT_PRODUCTS_DIR}/${FULL_PRODUCT_NAME}\"\n/usr/bin/touch \"$APP_PATH\"\n/usr/bin/killall Dock || true\n/usr/bin/killall Finder || true\n";
+			};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		D3FE98E137660FD1EAD828FC /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				079D76F14C5CCBE2F5C9AD33 /* PictoraApp.swift in Sources */,
+				2DE77907372D22376FBAA094 /* AppState.swift in Sources */,
+				98125E4338B84E134A337032 /* MenuBarController.swift in Sources */,
+				8CBE5CC26B9B0AC3C912D93E /* GlobalHotKeyManager.swift in Sources */,
+				7FD6B77437DBF87ACA81A600 /* SettingsView.swift in Sources */,
+				AF5A7EB01C211D55C4ED92B8 /* KeyboardShortcut.swift in Sources */,
+				2DE52D4B4A9FDB42F7BF02B3 /* ShortcutRecorderView.swift in Sources */,
+				A3F75D9AB30A1FD2BED8A582 /* AppPreferences.swift in Sources */,
+				8D8C0A8407D83BB15EBB2973 /* AppConfigStore.swift in Sources */,
+				902BB50EC499E356B349428D /* AppConfig.swift in Sources */,
+				C01661939C87A37349BF0938 /* CaptureCoordinator.swift in Sources */,
+				04DB2E5C24FCBC5862B17151 /* HistoryView.swift in Sources */,
+				C26972109CDE87B7B1CB9724 /* OnboardingView.swift in Sources */,
+				E49AA8B69F5D661E8351FCAA /* OnboardingViewModel.swift in Sources */,
+				225D004581372271E6FE92A5 /* CaptureRecord.swift in Sources */,
+				5ADBACD198AD80378DBFB2CA /* ScreenCaptureService.swift in Sources */,
+				52D0398AE16F89BEDB69156D /* TextRecognitionService.swift in Sources */,
+				26FED1A01962B6929815D460 /* ScreenRecordingPermissionService.swift in Sources */,
+				769D914DFC52D24384DE59DC /* LocalStorageService.swift in Sources */,
+				29F658C0DDC8D11318EFD9FD /* RcloneUploadService.swift in Sources */,
+				27149043EC4C707160C122AD /* RcloneConfigValidator.swift in Sources */,
+				F17ECD0EF5B57E65FC860646 /* UserNotificationService.swift in Sources */,
+				A92C30723A9BF65741CE8634 /* ClipboardService.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		8E000680785E22E4ECE7D42F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Pictora/Resources/Pictora.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Pictora/Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.longphamdev.Pictora;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		959CBB16FF8AA41F5B009D19 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		CDBF17CD6C689400BD6CEECB /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		CDFCCD8499C65C7864C86528 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Pictora/Resources/Pictora.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Pictora/Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.longphamdev.Pictora;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		61C6AF0AE7148082021383EF /* Build configuration list for PBXProject "Pictora" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				959CBB16FF8AA41F5B009D19 /* Debug */,
+				CDBF17CD6C689400BD6CEECB /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		CF53D157FAB2528752E0C9A4 /* Build configuration list for PBXNativeTarget "Pictora" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8E000680785E22E4ECE7D42F /* Release */,
+				CDFCCD8499C65C7864C86528 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 67C4FC93F6EAB83D61FB4FA6 /* Project object */;
+}
