@@ -60,7 +60,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             captureCoordinator: captureCoordinator
         )
         appState?.configure()
-        NSApp.setActivationPolicy(.regular)
+        NSApp.setActivationPolicy(.accessory)
         appState?.handleLaunch()
     }
 }
