@@ -6,8 +6,20 @@ struct KeyboardShortcut: Codable, Equatable {
     let keyCode: UInt16
     let modifierFlagsRawValue: UInt
 
-    static let `default` = KeyboardShortcut(
-        keyCode: UInt16(kVK_ANSI_6),
+    static let `default` = captureRegion
+
+    static let captureRegion = KeyboardShortcut(
+        keyCode: UInt16(kVK_ANSI_1),
+        modifierFlagsRawValue: NSEvent.ModifierFlags([.command, .shift]).rawValue
+    )
+
+    static let captureFullScreen = KeyboardShortcut(
+        keyCode: UInt16(kVK_ANSI_2),
+        modifierFlagsRawValue: NSEvent.ModifierFlags([.command, .shift]).rawValue
+    )
+
+    static let toggleClipboardMode = KeyboardShortcut(
+        keyCode: UInt16(kVK_ANSI_A),
         modifierFlagsRawValue: NSEvent.ModifierFlags([.command, .shift]).rawValue
     )
 

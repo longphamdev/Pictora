@@ -2,15 +2,18 @@ import Foundation
 import Combine
 
 final class AppPreferences: ObservableObject {
-    @Published var extractModeEnabled: Bool { didSet { persist() } }
+    @Published var clipboardMode: CaptureClipboardMode { didSet { persist() } }
     @Published var launchAtLoginEnabled: Bool { didSet { persist() } }
     @Published var localSaveDirectory: String { didSet { persist() } }
     @Published var rcloneExecutablePath: String { didSet { persist() } }
     @Published var rcloneConfigPath: String { didSet { persist() } }
     @Published var rcloneRemotePath: String { didSet { persist() } }
     @Published var shouldUploadToCloud: Bool { didSet { persist() } }
+    @Published var notificationsEnabled: Bool { didSet { persist() } }
     @Published var storeExtractedTextInHistory: Bool { didSet { persist() } }
-    @Published var keyboardShortcut: KeyboardShortcut { didSet { persist() } }
+    @Published var regionCaptureShortcut: KeyboardShortcut { didSet { persist() } }
+    @Published var fullScreenCaptureShortcut: KeyboardShortcut { didSet { persist() } }
+    @Published var toggleClipboardModeShortcut: KeyboardShortcut { didSet { persist() } }
     @Published var completedOnboarding: Bool { didSet { persist() } }
 
     private let configStore: AppConfigStore
@@ -18,30 +21,44 @@ final class AppPreferences: ObservableObject {
     init(configStore: AppConfigStore = AppConfigStore()) {
         self.configStore = configStore
         let config = configStore.load()
-        self.extractModeEnabled = config.extractModeEnabled
+        self.clipboardMode = config.clipboardMode
         self.launchAtLoginEnabled = config.launchAtLoginEnabled
         self.localSaveDirectory = config.localSaveDirectory
         self.rcloneExecutablePath = config.rcloneExecutablePath
         self.rcloneConfigPath = config.rcloneConfigPath
         self.rcloneRemotePath = config.rcloneRemotePath
         self.shouldUploadToCloud = config.shouldUploadToCloud
+        self.notificationsEnabled = config.notificationsEnabled
         self.storeExtractedTextInHistory = config.storeExtractedTextInHistory
-        self.keyboardShortcut = config.keyboardShortcut
+        self.regionCaptureShortcut = config.regionCaptureShortcut
+        self.fullScreenCaptureShortcut = config.fullScreenCaptureShortcut
+        self.toggleClipboardModeShortcut = config.toggleClipboardModeShortcut
         self.completedOnboarding = config.completedOnboarding
+    }
+
+    var extractModeEnabled: Bool {
+        clipboardMode == .ocrText
+    }
+
+    func toggleClipboardMode() {
+        clipboardMode.toggle()
     }
 
     private func persist() {
         configStore.save(
             AppConfig(
-                extractModeEnabled: extractModeEnabled,
+                clipboardMode: clipboardMode,
                 launchAtLoginEnabled: launchAtLoginEnabled,
                 localSaveDirectory: localSaveDirectory,
                 rcloneExecutablePath: rcloneExecutablePath,
                 rcloneConfigPath: rcloneConfigPath,
                 rcloneRemotePath: rcloneRemotePath,
                 shouldUploadToCloud: shouldUploadToCloud,
+                notificationsEnabled: notificationsEnabled,
                 storeExtractedTextInHistory: storeExtractedTextInHistory,
-                keyboardShortcut: keyboardShortcut,
+                regionCaptureShortcut: regionCaptureShortcut,
+                fullScreenCaptureShortcut: fullScreenCaptureShortcut,
+                toggleClipboardModeShortcut: toggleClipboardModeShortcut,
                 completedOnboarding: completedOnboarding
             )
         )

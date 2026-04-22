@@ -4,38 +4,54 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Build and run
 
-- Build the app from repo root: `./build.sh`
-- Build directly with Xcode tooling: `xcodebuild -project Pictora.xcodeproj -scheme Pictora -configuration Debug -derivedDataPath .build/DerivedData build`
-- Open in Xcode: `open Pictora.xcodeproj`
+- Build from repo root: `./build.sh`
+- Direct build: `xcodebuild -project Pictora.xcodeproj -scheme Pictora -configuration Debug -derivedDataPath .build/DerivedData build`
+- Clean + rebuild: `xcodebuild -project Pictora.xcodeproj -scheme Pictora -configuration Debug -derivedDataPath .build/DerivedData clean build`
+- Launch built app: `open .build/DerivedData/Build/Products/Debug/Pictora.app`
+- Open project in Xcode: `open Pictora.xcodeproj`
+- Confirm available scheme/targets: `xcodebuild -list -project Pictora.xcodeproj`
 
 ## Tests
 
-- There is currently no test target in `Pictora.xcodeproj`. If tests are added later, prefer `xcodebuild test -project Pictora.xcodeproj -scheme <TestScheme> -destination 'platform=macOS'`.
+- No test target currently exists in `Pictora.xcodeproj`.
+- If tests are added, run all tests with:
+  - `xcodebuild test -project Pictora.xcodeproj -scheme <TestScheme> -destination 'platform=macOS'`
+- Run single test with:
+  - `xcodebuild test -project Pictora.xcodeproj -scheme <TestScheme> -destination 'platform=macOS' -only-testing:<TestTarget>/<TestClass>/<testMethod>`
 
-## Project structure
+## Architecture overview
 
-- `Pictora/` contains a macOS menu bar app built with SwiftUI plus AppKit integration. The app target is `Pictora`, with macOS deployment target 14.0.
-- App startup is wired in `Pictora/PictoraApp.swift`. `AppDelegate.applicationDidFinishLaunching` manually composes the app’s services and creates a single `AppState` object.
-- `Pictora/App/AppState.swift` is the main application orchestrator. It owns window controllers, the menu bar controller, global hotkey registration, launch flow, and permission-gated onboarding vs normal app behavior.
-- `Pictora/App/MenuBar/MenuBarController.swift` defines the NSStatusItem menu. Menu actions delegate back into `AppState` or the capture pipeline.
-- `Pictora/Features/Capture/CaptureCoordinator.swift` is the central capture workflow. A capture runs in this order: check Screen Recording permission, invoke `ScreenCaptureService`, save the image locally, optionally OCR it, optionally upload it with rclone, then append a `CaptureRecord` to the in-memory history store.
-- `Pictora/Services/Capture/ScreenCaptureService.swift` shells out to `/usr/sbin/screencapture -i`, so capture is interactive and depends on macOS system tooling.
-- OCR is isolated in `Pictora/Services/OCR/TextRecognitionService.swift` using Vision `VNRecognizeTextRequest`. When extract mode is enabled, recognized text is copied to the clipboard and optionally persisted in history.
-- Cloud upload is isolated in `Pictora/Services/Cloud/RcloneUploadService.swift` and `RcloneConfigValidator.swift`. Uploads call the user-supplied `rclone` executable and config file, so changes in this area should preserve path validation and process invocation behavior.
-- Preferences are persisted as JSON at `~/.config/pictora/config.json` via `AppConfigStore`; the store also migrates older values from `UserDefaults` on first load.
-- `AppPreferences` is the observable wrapper around persisted config. Settings UI binds directly to it, so preference changes are written immediately.
-- `CaptureHistoryStore` is currently in-memory only. `HistoryView` shows the current session’s records; there is no on-disk history persistence yet.
-- On first launch, the app gates usage on Screen Recording permission. `OnboardingViewModel` and `ScreenRecordingPermissionService` handle the permission request and deep-link to System Settings.
-- Global shortcut handling lives in `Pictora/App/HotKey/GlobalHotKeyManager.swift` using Carbon hotkey APIs. Shortcut updates come from the settings screen and are re-registered through `AppState.updateKeyboardShortcut()`.
+- App is macOS menu bar utility (`Pictora` target) built with SwiftUI + AppKit integration.
+- Entry point is `Pictora/PictoraApp.swift`; dependency graph is composed manually in `AppDelegate.applicationDidFinishLaunching` and injected into one shared `AppState`.
+- `Pictora/App/AppState.swift` is central orchestrator for lifecycle, onboarding gate, menu bar actions, window management, and global hotkey registration/update.
 
-## Assets and build phases
+## Main runtime flows
 
-- The Xcode target has a custom `Generate Icons` build phase that runs `scripts/generate_icons.sh`.
-- `scripts/generate_icons.sh` generates both app icons and menu bar icons from `icons/AppIcon~ios-marketing.png`; icon source updates should flow through that script rather than editing generated icon files by hand.
-- There is also a `Refresh App Icon Cache` build phase that touches the built app and restarts Dock/Finder to refresh icon caching during development.
+- Capture flow is coordinated in `Pictora/Features/Capture/CaptureCoordinator.swift`:
+  1) validate Screen Recording permission,
+  2) run interactive capture via `/usr/sbin/screencapture -i` (`ScreenCaptureService`),
+  3) save locally,
+  4) optional OCR (`TextRecognitionService` with Vision),
+  5) optional cloud upload (`RcloneUploadService`),
+  6) append in-memory record (`CaptureHistoryStore`).
+- Menu bar UI is defined in `Pictora/App/MenuBar/MenuBarController.swift`; actions delegate back to `AppState` / capture coordinator.
+- First-launch and permission onboarding are handled by `OnboardingViewModel` + `ScreenRecordingPermissionService` and routed by `AppState`.
 
-## Notes for future edits
+## State and persistence
 
-- This repository is a raw Xcode project without Swift Package Manager or CocoaPods configuration.
-- Because most wiring is done manually in `AppDelegate`, feature work usually starts by tracing dependencies from `Pictora/PictoraApp.swift` into `AppState` and then into the relevant service or feature view.
-- Be careful with changes that affect launch flow, permissions, or hotkey registration: those concerns are coupled through `AppState` rather than a separate coordinator layer.
+- User settings persist to `~/.config/pictora/config.json` via `AppConfigStore`.
+- `AppConfigStore` includes migration path from legacy `UserDefaults`.
+- `AppPreferences` is observable wrapper used directly by settings UI; writes are immediate.
+- Capture history is session-only (in-memory); no persisted history store yet.
+
+## Integration boundaries and constraints
+
+- Cloud upload path depends on user-supplied `rclone` binary and config file; keep validation + process invocation behavior intact when editing cloud services.
+- Global shortcuts use Carbon APIs in `Pictora/App/HotKey/GlobalHotKeyManager.swift`; shortcut changes should re-register through `AppState.updateKeyboardShortcut()`.
+- Launch, permission, and hotkey logic are intentionally coupled in `AppState`; trace changes there first before splitting behavior.
+
+## Build phases and assets
+
+- Xcode target includes custom `Generate Icons` build phase (`scripts/generate_icons.sh`).
+- Icons are generated from `icons/AppIcon~ios-marketing.png`; update source asset + script inputs, not generated icon outputs.
+- Target also runs `Refresh App Icon Cache` during development builds.

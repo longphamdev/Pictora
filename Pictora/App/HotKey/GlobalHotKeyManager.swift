@@ -4,27 +4,34 @@ import Foundation
 
 @MainActor
 final class GlobalHotKeyManager {
-    private var hotKeyRef: EventHotKeyRef?
+    private let signature = OSType(0x50494354)
+    private var hotKeyRefs: [UInt32: EventHotKeyRef] = [:]
     private var eventHandler: EventHandlerRef?
-    private let onTrigger: @MainActor () -> Void
+    private let onTrigger: @MainActor (UInt32) -> Void
 
-    init(onTrigger: @escaping @MainActor () -> Void) {
+    init(onTrigger: @escaping @MainActor (UInt32) -> Void) {
         self.onTrigger = onTrigger
         installHandlerIfNeeded()
     }
 
-    func updateShortcut(_ shortcut: KeyboardShortcut) {
-        unregisterHotKey()
+    func updateShortcuts(_ shortcuts: [UInt32: KeyboardShortcut]) {
+        unregisterAllHotKeys()
 
-        var hotKeyID = EventHotKeyID(signature: OSType(0x50494354), id: 1)
-        RegisterEventHotKey(
-            UInt32(shortcut.keyCode),
-            shortcut.carbonModifiers,
-            hotKeyID,
-            GetApplicationEventTarget(),
-            0,
-            &hotKeyRef
-        )
+        for (id, shortcut) in shortcuts {
+            var hotKeyID = EventHotKeyID(signature: signature, id: id)
+            var hotKeyRef: EventHotKeyRef?
+            RegisterEventHotKey(
+                UInt32(shortcut.keyCode),
+                shortcut.carbonModifiers,
+                hotKeyID,
+                GetApplicationEventTarget(),
+                0,
+                &hotKeyRef
+            )
+            if let hotKeyRef {
+                hotKeyRefs[id] = hotKeyRef
+            }
+        }
     }
 
     private func installHandlerIfNeeded() {
@@ -46,25 +53,17 @@ final class GlobalHotKeyManager {
                 &hotKeyID
             )
 
-            if status == noErr, hotKeyID.signature == OSType(0x50494354) {
-                Task { @MainActor in manager.onTrigger() }
+            if status == noErr, hotKeyID.signature == manager.signature {
+                Task { @MainActor in manager.onTrigger(hotKeyID.id) }
             }
             return noErr
         }, 1, &eventType, UnsafeMutableRawPointer(Unmanaged.passUnretained(self).toOpaque()), &eventHandler)
     }
 
-    private func unregister() {
-        unregisterHotKey()
-        if let eventHandler {
-            RemoveEventHandler(eventHandler)
-            self.eventHandler = nil
-        }
-    }
-
-    private func unregisterHotKey() {
-        if let hotKeyRef {
+    private func unregisterAllHotKeys() {
+        for (_, hotKeyRef) in hotKeyRefs {
             UnregisterEventHotKey(hotKeyRef)
-            self.hotKeyRef = nil
         }
+        hotKeyRefs.removeAll()
     }
 }

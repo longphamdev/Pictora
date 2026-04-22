@@ -30,6 +30,10 @@ struct OnboardingView: View {
                     viewModel.requestPermission()
                 }
                 .buttonStyle(.borderedProminent)
+
+                Button("I've Granted Access") {
+                    viewModel.checkPermissionAgain()
+                }
             }
 
             if viewModel.permissionGranted {
@@ -40,5 +44,8 @@ struct OnboardingView: View {
         }
         .padding(24)
         .frame(width: 520, height: 320)
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            viewModel.checkPermissionAgain()
+        }
     }
 }

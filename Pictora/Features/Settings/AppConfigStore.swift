@@ -41,16 +41,18 @@ final class AppConfigStore {
 
     private func migrateFromUserDefaults() -> AppConfig {
         var config = AppConfig()
-        config.extractModeEnabled = defaults.object(forKey: "extractModeEnabled") as? Bool ?? config.extractModeEnabled
+        let extractModeEnabled = defaults.object(forKey: "extractModeEnabled") as? Bool
+        config.clipboardMode = (extractModeEnabled ?? true) ? .ocrText : .image
         config.launchAtLoginEnabled = defaults.object(forKey: "launchAtLoginEnabled") as? Bool ?? config.launchAtLoginEnabled
         config.rcloneExecutablePath = defaults.string(forKey: "rcloneExecutablePath") ?? config.rcloneExecutablePath
         config.rcloneConfigPath = defaults.string(forKey: "rcloneConfigPath") ?? config.rcloneConfigPath
         config.rcloneRemotePath = defaults.string(forKey: "rcloneRemotePath") ?? config.rcloneRemotePath
         config.shouldUploadToCloud = defaults.bool(forKey: "shouldUploadToCloud")
+        config.notificationsEnabled = defaults.object(forKey: "notificationsEnabled") as? Bool ?? config.notificationsEnabled
         config.storeExtractedTextInHistory = defaults.object(forKey: "storeExtractedTextInHistory") as? Bool ?? config.storeExtractedTextInHistory
         if let data = defaults.data(forKey: "keyboardShortcut"),
            let shortcut = try? JSONDecoder().decode(KeyboardShortcut.self, from: data) {
-            config.keyboardShortcut = shortcut
+            config.regionCaptureShortcut = shortcut
         }
         config.completedOnboarding = defaults.object(forKey: "completedOnboarding") as? Bool ?? config.completedOnboarding
         return config

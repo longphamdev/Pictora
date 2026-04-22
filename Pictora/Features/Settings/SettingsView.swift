@@ -54,6 +54,8 @@ struct SettingsView: View {
             }
 
             Section("Notifications") {
+                Toggle("Enable notifications", isOn: $preferences.notificationsEnabled)
+
                 HStack {
                     Button("Open Notification Settings") {
                         notificationService.requestAuthorizationOrOpenSettings()
@@ -61,31 +63,58 @@ struct SettingsView: View {
                     Button("Test Notification") {
                         notificationService.notifyTestMessage()
                     }
+                    .disabled(!preferences.notificationsEnabled)
                 }
                 Text("If macOS has already asked before, this opens Notifications settings. Then select Pictora and enable Banners or Alerts.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
 
-            Section("Shortcut") {
+            Section("Shortcuts") {
                 HStack {
-                    Text("Capture shortcut")
+                    Text("Capture region (OCR)")
                     Spacer()
                     ShortcutRecorderView(
-                        shortcut: $preferences.keyboardShortcut,
+                        shortcut: $preferences.regionCaptureShortcut,
                         onShortcutChange: onShortcutChange
                     )
                     .frame(width: 160)
                 }
-                Text("Use at least 3 keys. Example: ⌘⇧6")
+
+                HStack {
+                    Text("Capture full screen (OCR)")
+                    Spacer()
+                    ShortcutRecorderView(
+                        shortcut: $preferences.fullScreenCaptureShortcut,
+                        onShortcutChange: onShortcutChange
+                    )
+                    .frame(width: 160)
+                }
+
+                HStack {
+                    Text("Toggle clipboard mode")
+                    Spacer()
+                    ShortcutRecorderView(
+                        shortcut: $preferences.toggleClipboardModeShortcut,
+                        onShortcutChange: onShortcutChange
+                    )
+                    .frame(width: 160)
+                }
+
+                Text("Use at least 3 keys. Example: ⌘⇧1")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
 
-            Section("Extraction") {
-                Toggle("Enable Extract Mode", isOn: $preferences.extractModeEnabled)
+            Section("Clipboard Mode") {
+                Picker("Capture output", selection: $preferences.clipboardMode) {
+                    Text("OCR text to clipboard").tag(CaptureClipboardMode.ocrText)
+                    Text("Image to clipboard").tag(CaptureClipboardMode.image)
+                }
+                .pickerStyle(.segmented)
+
                 Toggle("Store extracted text in history", isOn: $preferences.storeExtractedTextInHistory)
-                    .disabled(!preferences.extractModeEnabled)
+                    .disabled(preferences.clipboardMode != .ocrText)
             }
 
             Section("Local Storage") {
@@ -125,7 +154,7 @@ struct SettingsView: View {
             }
         }
         .padding()
-        .frame(width: 520)
+        .frame(width: 560)
         .onChange(of: preferences.launchAtLoginEnabled) { _, newValue in
             onLaunchAtLoginChange(newValue)
         }

@@ -19,6 +19,9 @@ final class OnboardingViewModel: ObservableObject {
 
     func refreshStatus() {
         permissionGranted = permissionService.currentStatus() == .granted
+        if permissionGranted {
+            onContinue()
+        }
     }
 
     func requestPermissionIfNeeded() {
@@ -39,6 +42,10 @@ final class OnboardingViewModel: ObservableObject {
         if granted || permissionGranted {
             onContinue()
         }
+    }
+
+    func checkPermissionAgain() {
+        refreshStatus()
     }
 
     func openSystemSettings() {

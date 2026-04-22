@@ -33,7 +33,7 @@ final class CaptureCoordinator {
         self.notificationService = notificationService
     }
 
-    func capture() async {
+    func capture(kind: CaptureKind) async {
         guard permissionService.currentStatus() == .granted else {
             historyStore.add(
                 CaptureRecord(
@@ -48,11 +48,13 @@ final class CaptureCoordinator {
         }
 
         do {
-            let image = try await captureService.captureImage()
+            let image = try await captureService.captureImage(kind: kind)
             let imageURL = try storageService.save(image: image, directoryPath: preferences.localSaveDirectory)
-            notificationService.notifyCaptureSaved(localPath: imageURL.path)
+            if preferences.notificationsEnabled {
+                notificationService.notifyCaptureSaved(localPath: imageURL.path)
+            }
 
-            let extractedText = try await handleExtractionIfNeeded(image: image)
+            let extractedText = try await handleClipboardOutput(image: image)
             let uploadOutcome = await handleUploadIfNeeded(fileURL: imageURL)
 
             historyStore.add(
@@ -77,18 +79,19 @@ final class CaptureCoordinator {
         }
     }
 
-    private func handleExtractionIfNeeded(image: NSImage) async throws -> String? {
-        guard preferences.extractModeEnabled else {
+    private func handleClipboardOutput(image: NSImage) async throws -> String? {
+        switch preferences.clipboardMode {
+        case .ocrText:
+            let text = try await ocrService.recognizeText(in: image)
+            guard !text.isEmpty else {
+                return nil
+            }
+            clipboardService.copy(text: text)
+            return text
+        case .image:
+            clipboardService.copy(image: image)
             return nil
         }
-
-        let text = try await ocrService.recognizeText(in: image)
-        guard !text.isEmpty else {
-            return nil
-        }
-
-        clipboardService.copy(text: text)
-        return text
     }
 
     private func handleUploadIfNeeded(fileURL: URL) async -> UploadOutcome {
@@ -103,13 +106,17 @@ final class CaptureCoordinator {
                 configPath: preferences.rcloneConfigPath,
                 remotePath: preferences.rcloneRemotePath
             )
-            notificationService.notifyUploadSuccess(fileName: fileURL.lastPathComponent, remotePath: result.remotePath)
+            if preferences.notificationsEnabled {
+                notificationService.notifyUploadSuccess(fileName: fileURL.lastPathComponent, remotePath: result.remotePath)
+            }
             return UploadOutcome(status: .uploaded, remotePath: result.remotePath, errorMessage: nil)
         } catch {
-            notificationService.notifyUploadFailure(
-                fileName: fileURL.lastPathComponent,
-                errorMessage: error.localizedDescription
-            )
+            if preferences.notificationsEnabled {
+                notificationService.notifyUploadFailure(
+                    fileName: fileURL.lastPathComponent,
+                    errorMessage: error.localizedDescription
+                )
+            }
             return UploadOutcome(status: .failed, remotePath: nil, errorMessage: error.localizedDescription)
         }
     }

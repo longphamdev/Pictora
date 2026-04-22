@@ -1,4 +1,5 @@
 import AppKit
+import AVFoundation
 import ServiceManagement
 import SwiftUI
 
@@ -15,6 +16,12 @@ final class AppState: ObservableObject {
     private var hotKeyManager: GlobalHotKeyManager?
     private let permissionService = ScreenRecordingPermissionService()
 
+    private enum HotKeyAction: UInt32 {
+        case captureRegion = 1
+        case captureFullScreen = 2
+        case toggleClipboardMode = 3
+    }
+
     init(
         preferences: AppPreferences,
         historyStore: CaptureHistoryStore,
@@ -29,7 +36,7 @@ final class AppState: ObservableObject {
         preferences.launchAtLoginEnabled = isLaunchAtLoginEnabled
         menuBarController = MenuBarController(appState: self)
         if isReadyForNormalUsage {
-            registerHotKeyIfNeeded()
+            registerHotKeysIfNeeded()
         }
     }
 
@@ -39,7 +46,7 @@ final class AppState: ObservableObject {
 
     func updateKeyboardShortcut() {
         if isReadyForNormalUsage {
-            registerHotKeyIfNeeded()
+            registerHotKeysIfNeeded()
         }
     }
 
@@ -63,12 +70,26 @@ final class AppState: ObservableObject {
     func handleLaunch() {
         if isReadyForNormalUsage {
             preferences.completedOnboarding = true
-            registerHotKeyIfNeeded()
+            registerHotKeysIfNeeded()
             showSettingsWindow()
         } else {
             preferences.completedOnboarding = false
             showOnboardingWindow()
         }
+    }
+
+    func toggleClipboardMode() {
+        preferences.toggleClipboardMode()
+        menuBarController?.refreshModeIndicator()
+        NSSound.beep()
+    }
+
+    func captureRegion() {
+        Task { await captureCoordinator.capture(kind: .regionInteractive) }
+    }
+
+    func captureFullScreen() {
+        Task { await captureCoordinator.capture(kind: .fullScreen) }
     }
 
     func showHistoryWindow() {
@@ -93,7 +114,7 @@ final class AppState: ObservableObject {
         let viewModel = OnboardingViewModel(permissionService: permissionService) { [weak self] in
             guard let self else { return }
             self.preferences.completedOnboarding = true
-            self.registerHotKeyIfNeeded()
+            self.registerHotKeysIfNeeded()
             self.onboardingWindowController?.close()
             self.showSettingsWindow()
         }
@@ -125,7 +146,7 @@ final class AppState: ObservableObject {
             )
             controller = existing
         } else {
-            let window = makeWindow(title: "Pictora Settings", width: 560, height: 500)
+            let window = makeWindow(title: "Pictora Settings", width: 560, height: 560)
             window.contentView = NSHostingView(
                 rootView: SettingsView(
                     preferences: preferences,
@@ -141,14 +162,27 @@ final class AppState: ObservableObject {
         present(windowController: controller)
     }
 
-    private func registerHotKeyIfNeeded() {
+    private func registerHotKeysIfNeeded() {
         if hotKeyManager == nil {
-            hotKeyManager = GlobalHotKeyManager { [weak self] in
+            hotKeyManager = GlobalHotKeyManager { [weak self] id in
                 guard let self else { return }
-                Task { await self.captureCoordinator.capture() }
+                guard let action = HotKeyAction(rawValue: id) else { return }
+                switch action {
+                case .captureRegion:
+                    self.captureRegion()
+                case .captureFullScreen:
+                    self.captureFullScreen()
+                case .toggleClipboardMode:
+                    self.toggleClipboardMode()
+                }
             }
         }
-        hotKeyManager?.updateShortcut(preferences.keyboardShortcut)
+
+        hotKeyManager?.updateShortcuts([
+            HotKeyAction.captureRegion.rawValue: preferences.regionCaptureShortcut,
+            HotKeyAction.captureFullScreen.rawValue: preferences.fullScreenCaptureShortcut,
+            HotKeyAction.toggleClipboardMode.rawValue: preferences.toggleClipboardModeShortcut
+        ])
     }
 
     private func makeWindow(title: String, width: CGFloat, height: CGFloat) -> NSWindow {

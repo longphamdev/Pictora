@@ -1,15 +1,25 @@
 import AppKit
 import Foundation
 
+enum CaptureKind {
+    case regionInteractive
+    case fullScreen
+}
+
 final class ScreenCaptureService {
-    func captureImage() async throws -> NSImage {
+    func captureImage(kind: CaptureKind) async throws -> NSImage {
         let tempURL = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString)
             .appendingPathExtension("png")
 
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-        process.arguments = ["-i", tempURL.path]
+        switch kind {
+        case .regionInteractive:
+            process.arguments = ["-i", tempURL.path]
+        case .fullScreen:
+            process.arguments = [tempURL.path]
+        }
 
         try process.run()
         process.waitUntilExit()
