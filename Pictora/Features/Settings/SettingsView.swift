@@ -51,6 +51,8 @@ struct SettingsView: View {
         Form {
             Section("Startup") {
                 Toggle("Launch at login", isOn: $preferences.launchAtLoginEnabled)
+                Toggle("Start in minimal mode when launching at login", isOn: $preferences.startInMinimalModeWhenLaunchingAtLogin)
+                    .disabled(!preferences.launchAtLoginEnabled)
             }
 
             Section("Notifications") {

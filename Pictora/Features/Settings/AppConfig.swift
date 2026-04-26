@@ -19,6 +19,7 @@ struct AppConfig: Codable {
     var version: Int = 2
     var clipboardMode: CaptureClipboardMode = .ocrText
     var launchAtLoginEnabled: Bool = false
+    var startInMinimalModeWhenLaunchingAtLogin: Bool = false
     var localSaveDirectory: String = ""
     var rcloneExecutablePath: String = "/usr/local/bin/rclone"
     var rcloneConfigPath: String = AppConfig.defaultRcloneConfigPath
@@ -35,6 +36,7 @@ struct AppConfig: Codable {
         case version
         case clipboardMode
         case launchAtLoginEnabled
+        case startInMinimalModeWhenLaunchingAtLogin
         case localSaveDirectory
         case rcloneExecutablePath
         case rcloneConfigPath
@@ -57,6 +59,7 @@ struct AppConfig: Codable {
         version: Int = 2,
         clipboardMode: CaptureClipboardMode = .ocrText,
         launchAtLoginEnabled: Bool = false,
+        startInMinimalModeWhenLaunchingAtLogin: Bool = false,
         localSaveDirectory: String = "",
         rcloneExecutablePath: String = "/usr/local/bin/rclone",
         rcloneConfigPath: String = AppConfig.defaultRcloneConfigPath,
@@ -72,6 +75,7 @@ struct AppConfig: Codable {
         self.version = version
         self.clipboardMode = clipboardMode
         self.launchAtLoginEnabled = launchAtLoginEnabled
+        self.startInMinimalModeWhenLaunchingAtLogin = startInMinimalModeWhenLaunchingAtLogin
         self.localSaveDirectory = localSaveDirectory
         self.rcloneExecutablePath = rcloneExecutablePath
         self.rcloneConfigPath = rcloneConfigPath
@@ -89,6 +93,7 @@ struct AppConfig: Codable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         version = try container.decodeIfPresent(Int.self, forKey: .version) ?? 2
         launchAtLoginEnabled = try container.decodeIfPresent(Bool.self, forKey: .launchAtLoginEnabled) ?? false
+        startInMinimalModeWhenLaunchingAtLogin = try container.decodeIfPresent(Bool.self, forKey: .startInMinimalModeWhenLaunchingAtLogin) ?? false
         localSaveDirectory = try container.decodeIfPresent(String.self, forKey: .localSaveDirectory) ?? ""
         rcloneExecutablePath = try container.decodeIfPresent(String.self, forKey: .rcloneExecutablePath) ?? "/usr/local/bin/rclone"
         rcloneConfigPath = try container.decodeIfPresent(String.self, forKey: .rcloneConfigPath) ?? AppConfig.defaultRcloneConfigPath
@@ -116,6 +121,7 @@ struct AppConfig: Codable {
         try container.encode(version, forKey: .version)
         try container.encode(clipboardMode, forKey: .clipboardMode)
         try container.encode(launchAtLoginEnabled, forKey: .launchAtLoginEnabled)
+        try container.encode(startInMinimalModeWhenLaunchingAtLogin, forKey: .startInMinimalModeWhenLaunchingAtLogin)
         try container.encode(localSaveDirectory, forKey: .localSaveDirectory)
         try container.encode(rcloneExecutablePath, forKey: .rcloneExecutablePath)
         try container.encode(rcloneConfigPath, forKey: .rcloneConfigPath)

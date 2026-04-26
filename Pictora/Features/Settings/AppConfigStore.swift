@@ -44,6 +44,7 @@ final class AppConfigStore {
         let extractModeEnabled = defaults.object(forKey: "extractModeEnabled") as? Bool
         config.clipboardMode = (extractModeEnabled ?? true) ? .ocrText : .image
         config.launchAtLoginEnabled = defaults.object(forKey: "launchAtLoginEnabled") as? Bool ?? config.launchAtLoginEnabled
+        config.startInMinimalModeWhenLaunchingAtLogin = defaults.object(forKey: "startInMinimalModeWhenLaunchingAtLogin") as? Bool ?? config.startInMinimalModeWhenLaunchingAtLogin
         config.rcloneExecutablePath = defaults.string(forKey: "rcloneExecutablePath") ?? config.rcloneExecutablePath
         config.rcloneConfigPath = defaults.string(forKey: "rcloneConfigPath") ?? config.rcloneConfigPath
         config.rcloneRemotePath = defaults.string(forKey: "rcloneRemotePath") ?? config.rcloneRemotePath

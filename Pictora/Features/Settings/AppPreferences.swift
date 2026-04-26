@@ -4,6 +4,7 @@ import Combine
 final class AppPreferences: ObservableObject {
     @Published var clipboardMode: CaptureClipboardMode { didSet { persist() } }
     @Published var launchAtLoginEnabled: Bool { didSet { persist() } }
+    @Published var startInMinimalModeWhenLaunchingAtLogin: Bool { didSet { persist() } }
     @Published var localSaveDirectory: String { didSet { persist() } }
     @Published var rcloneExecutablePath: String { didSet { persist() } }
     @Published var rcloneConfigPath: String { didSet { persist() } }
@@ -23,6 +24,7 @@ final class AppPreferences: ObservableObject {
         let config = configStore.load()
         self.clipboardMode = config.clipboardMode
         self.launchAtLoginEnabled = config.launchAtLoginEnabled
+        self.startInMinimalModeWhenLaunchingAtLogin = config.startInMinimalModeWhenLaunchingAtLogin
         self.localSaveDirectory = config.localSaveDirectory
         self.rcloneExecutablePath = config.rcloneExecutablePath
         self.rcloneConfigPath = config.rcloneConfigPath
@@ -49,6 +51,7 @@ final class AppPreferences: ObservableObject {
             AppConfig(
                 clipboardMode: clipboardMode,
                 launchAtLoginEnabled: launchAtLoginEnabled,
+                startInMinimalModeWhenLaunchingAtLogin: startInMinimalModeWhenLaunchingAtLogin,
                 localSaveDirectory: localSaveDirectory,
                 rcloneExecutablePath: rcloneExecutablePath,
                 rcloneConfigPath: rcloneConfigPath,

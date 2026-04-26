@@ -8,6 +8,7 @@ final class AppState: ObservableObject {
     let preferences: AppPreferences
     let historyStore: CaptureHistoryStore
     let captureCoordinator: CaptureCoordinator
+    private let launchedAtLogin: Bool
 
     private var menuBarController: MenuBarController?
     private var historyWindowController: NSWindowController?
@@ -25,11 +26,13 @@ final class AppState: ObservableObject {
     init(
         preferences: AppPreferences,
         historyStore: CaptureHistoryStore,
-        captureCoordinator: CaptureCoordinator
+        captureCoordinator: CaptureCoordinator,
+        launchedAtLogin: Bool
     ) {
         self.preferences = preferences
         self.historyStore = historyStore
         self.captureCoordinator = captureCoordinator
+        self.launchedAtLogin = launchedAtLogin
     }
 
     func configure() {
@@ -71,7 +74,9 @@ final class AppState: ObservableObject {
         if isReadyForNormalUsage {
             preferences.completedOnboarding = true
             registerHotKeysIfNeeded()
-            showSettingsWindow()
+            if !(launchedAtLogin && preferences.startInMinimalModeWhenLaunchingAtLogin) {
+                showSettingsWindow()
+            }
         } else {
             preferences.completedOnboarding = false
             showOnboardingWindow()

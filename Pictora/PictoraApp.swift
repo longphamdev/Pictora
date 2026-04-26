@@ -32,6 +32,11 @@ struct SettingsRootView: View {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     fileprivate var appState: AppState?
 
+    private var wasLaunchedAtLogin: Bool {
+        let userInfo = NSAppleEventManager.shared().currentAppleEvent?.paramDescriptor(forKeyword: keyAEPropData)
+        return userInfo?.enumCodeValue == keyAELaunchedAsLogInItem
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         let configStore = AppConfigStore()
         let preferences = AppPreferences(configStore: configStore)
@@ -57,7 +62,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         appState = AppState(
             preferences: preferences,
             historyStore: historyStore,
-            captureCoordinator: captureCoordinator
+            captureCoordinator: captureCoordinator,
+            launchedAtLogin: wasLaunchedAtLogin
         )
         appState?.configure()
         NSApp.setActivationPolicy(.accessory)
