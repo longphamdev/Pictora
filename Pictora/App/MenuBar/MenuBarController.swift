@@ -6,6 +6,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let appState: AppState
     private let launchAtLoginItem = NSMenuItem(title: "Launch at Login", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
+    private let startInMinimalItem = NSMenuItem(title: "Start in Minimal", action: #selector(toggleStartInMinimalMode), keyEquivalent: "")
     private let clipboardModeItem = NSMenuItem(title: "Clipboard Mode", action: #selector(toggleClipboardMode), keyEquivalent: "")
 
     init(appState: AppState) {
@@ -23,6 +24,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         menu.addItem(NSMenuItem(title: "Capture Full Screen", action: #selector(captureFullScreen), keyEquivalent: ""))
         menu.addItem(.separator())
         menu.addItem(launchAtLoginItem)
+        menu.addItem(startInMinimalItem)
         menu.addItem(clipboardModeItem)
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "History", action: #selector(showHistory), keyEquivalent: ""))
@@ -55,6 +57,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     private func updateToggleStates() {
         launchAtLoginItem.state = appState.isLaunchAtLoginEnabled ? .on : .off
+        startInMinimalItem.state = appState.preferences.startInMinimalModeWhenLaunchingAtLogin ? .on : .off
+        startInMinimalItem.isEnabled = appState.isLaunchAtLoginEnabled
         clipboardModeItem.title = appState.preferences.clipboardMode == .ocrText
             ? "Clipboard Mode: OCR Text"
             : "Clipboard Mode: Image"
@@ -79,6 +83,11 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     @objc private func toggleLaunchAtLogin() {
         appState.updateLaunchAtLogin(!appState.isLaunchAtLoginEnabled)
+        updateToggleStates()
+    }
+
+    @objc private func toggleStartInMinimalMode() {
+        appState.preferences.startInMinimalModeWhenLaunchingAtLogin.toggle()
         updateToggleStates()
     }
 
