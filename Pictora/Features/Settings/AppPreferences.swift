@@ -15,6 +15,13 @@ final class AppPreferences: ObservableObject {
     @Published var regionCaptureShortcut: KeyboardShortcut { didSet { persist() } }
     @Published var fullScreenCaptureShortcut: KeyboardShortcut { didSet { persist() } }
     @Published var toggleClipboardModeShortcut: KeyboardShortcut { didSet { persist() } }
+    @Published var aiAnswerBaseURL: String { didSet { handleAIConfigChange() } }
+    @Published var aiAnswerModel: String { didSet { handleAIConfigChange() } }
+    @Published var aiAnswerSystemPrompt: String { didSet { handleAIConfigChange() } }
+    @Published var aiAnswerAPIKey: String { didSet { handleAIConfigChange() } }
+    @Published var aiAnswerConnectionTestPassed: Bool { didSet { persist() } }
+    @Published var aiAnswerModeEnabled: Bool { didSet { persist() } }
+    @Published var aiAnswerShortcut: KeyboardShortcut { didSet { persist() } }
     @Published var completedOnboarding: Bool { didSet { persist() } }
 
     private let configStore: AppConfigStore
@@ -35,11 +42,29 @@ final class AppPreferences: ObservableObject {
         self.regionCaptureShortcut = config.regionCaptureShortcut
         self.fullScreenCaptureShortcut = config.fullScreenCaptureShortcut
         self.toggleClipboardModeShortcut = config.toggleClipboardModeShortcut
+        self.aiAnswerBaseURL = config.aiAnswerBaseURL
+        self.aiAnswerModel = config.aiAnswerModel
+        self.aiAnswerSystemPrompt = config.aiAnswerSystemPrompt
+        self.aiAnswerAPIKey = config.aiAnswerAPIKey
+        self.aiAnswerConnectionTestPassed = config.aiAnswerConnectionTestPassed
+        self.aiAnswerModeEnabled = config.aiAnswerModeEnabled
+        self.aiAnswerShortcut = config.aiAnswerShortcut
         self.completedOnboarding = config.completedOnboarding
     }
 
     var extractModeEnabled: Bool {
         clipboardMode == .ocrText
+    }
+
+    var isAIAnswerConfigComplete: Bool {
+        !aiAnswerBaseURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        && !aiAnswerModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        && !aiAnswerSystemPrompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        && !aiAnswerAPIKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    var isAIAnswerModeAvailable: Bool {
+        isAIAnswerConfigComplete && aiAnswerConnectionTestPassed
     }
 
     func toggleClipboardMode() {
@@ -62,8 +87,21 @@ final class AppPreferences: ObservableObject {
                 regionCaptureShortcut: regionCaptureShortcut,
                 fullScreenCaptureShortcut: fullScreenCaptureShortcut,
                 toggleClipboardModeShortcut: toggleClipboardModeShortcut,
+                aiAnswerBaseURL: aiAnswerBaseURL,
+                aiAnswerModel: aiAnswerModel,
+                aiAnswerSystemPrompt: aiAnswerSystemPrompt,
+                aiAnswerAPIKey: aiAnswerAPIKey,
+                aiAnswerConnectionTestPassed: aiAnswerConnectionTestPassed,
+                aiAnswerModeEnabled: aiAnswerModeEnabled,
+                aiAnswerShortcut: aiAnswerShortcut,
                 completedOnboarding: completedOnboarding
             )
         )
+    }
+
+    private func handleAIConfigChange() {
+        aiAnswerConnectionTestPassed = false
+        aiAnswerModeEnabled = false
+        persist()
     }
 }

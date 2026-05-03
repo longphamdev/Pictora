@@ -23,6 +23,11 @@ struct KeyboardShortcut: Codable, Equatable {
         modifierFlagsRawValue: NSEvent.ModifierFlags([.command, .shift]).rawValue
     )
 
+    static let toggleAIAnswerMode = KeyboardShortcut(
+        keyCode: UInt16(kVK_ANSI_Grave),
+        modifierFlagsRawValue: NSEvent.ModifierFlags([.command, .shift]).rawValue
+    )
+
     var modifiers: NSEvent.ModifierFlags {
         NSEvent.ModifierFlags(rawValue: modifierFlagsRawValue)
     }
@@ -123,6 +128,8 @@ struct KeyboardShortcut: Codable, Equatable {
             return "8"
         case kVK_ANSI_9:
             return "9"
+        case kVK_ANSI_Grave:
+            return "`"
         default:
             return "Key \(keyCode)"
         }

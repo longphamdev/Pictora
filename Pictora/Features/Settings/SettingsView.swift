@@ -5,6 +5,13 @@ struct SettingsView: View {
     @ObservedObject var preferences: AppPreferences
     let onShortcutChange: () -> Void
     let onLaunchAtLoginChange: (Bool) -> Void
+    let onAIConnectionTest: () async -> String?
+    let onAIEnabledChange: (Bool) -> Void
+
+    @State private var aiTestMessage: String?
+    @State private var aiTestSucceeded = false
+    @State private var isTestingAIConnection = false
+    @State private var previousAIEnabled = false
 
     private let rcloneValidator = RcloneConfigValidator()
     private let notificationService = UserNotificationService()
@@ -103,9 +110,53 @@ struct SettingsView: View {
                     .frame(width: 160)
                 }
 
+                HStack {
+                    Text("Toggle AI answer mode")
+                    Spacer()
+                    ShortcutRecorderView(
+                        shortcut: $preferences.aiAnswerShortcut,
+                        onShortcutChange: onShortcutChange
+                    )
+                    .frame(width: 160)
+                }
+
                 Text("Use at least 3 keys. Example: ⌘⇧1")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+            }
+
+            Section("AI Answer Mode") {
+                TextField("OpenAI-compatible base URL", text: $preferences.aiAnswerBaseURL)
+                TextField("Model", text: $preferences.aiAnswerModel)
+                TextField("System prompt", text: $preferences.aiAnswerSystemPrompt)
+                SecureField("API key", text: $preferences.aiAnswerAPIKey)
+
+                HStack {
+                    Button("Test Connection") {
+                        Task {
+                            isTestingAIConnection = true
+                            let errorMessage = await onAIConnectionTest()
+                            isTestingAIConnection = false
+                            aiTestSucceeded = (errorMessage == nil)
+                            aiTestMessage = errorMessage ?? "Connection successful"
+                        }
+                    }
+                    .disabled(!preferences.isAIAnswerConfigComplete || isTestingAIConnection)
+
+                    if isTestingAIConnection {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+                }
+
+                Toggle("Enable AI Answer Mode", isOn: $preferences.aiAnswerModeEnabled)
+                    .disabled(!preferences.isAIAnswerModeAvailable)
+
+                if let aiTestMessage {
+                    Text(aiTestMessage)
+                        .font(.caption)
+                        .foregroundStyle(aiTestSucceeded ? .green : .red)
+                }
             }
 
             Section("Clipboard Mode") {
@@ -159,6 +210,15 @@ struct SettingsView: View {
         .frame(width: 560)
         .onChange(of: preferences.launchAtLoginEnabled) { _, newValue in
             onLaunchAtLoginChange(newValue)
+        }
+        .onChange(of: preferences.aiAnswerModeEnabled) { _, newValue in
+            if newValue && !previousAIEnabled {
+                previousAIEnabled = true
+                onAIEnabledChange(true)
+            } else if !newValue && previousAIEnabled {
+                previousAIEnabled = false
+                onAIEnabledChange(false)
+            }
         }
     }
 }

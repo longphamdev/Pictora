@@ -12,6 +12,8 @@ final class CaptureCoordinator {
     private let clipboardService: ClipboardService
     private let uploadService: RcloneUploadService
     private let notificationService: UserNotificationService
+    private let aiAnswerService: AIAnswerService
+    private let aiAnswerOverlayController: AIAnswerOverlayController
 
     init(
         preferences: AppPreferences,
@@ -21,7 +23,9 @@ final class CaptureCoordinator {
         ocrService: TextRecognitionService,
         clipboardService: ClipboardService,
         uploadService: RcloneUploadService,
-        notificationService: UserNotificationService
+        notificationService: UserNotificationService,
+        aiAnswerService: AIAnswerService,
+        aiAnswerOverlayController: AIAnswerOverlayController
     ) {
         self.preferences = preferences
         self.historyStore = historyStore
@@ -31,6 +35,8 @@ final class CaptureCoordinator {
         self.clipboardService = clipboardService
         self.uploadService = uploadService
         self.notificationService = notificationService
+        self.aiAnswerService = aiAnswerService
+        self.aiAnswerOverlayController = aiAnswerOverlayController
     }
 
     func capture(kind: CaptureKind) async {
@@ -54,18 +60,51 @@ final class CaptureCoordinator {
                 notificationService.notifyCaptureSaved(localPath: imageURL.path)
             }
 
-            let extractedText = try await handleClipboardOutput(image: image)
-            let uploadOutcome = await handleUploadIfNeeded(fileURL: imageURL)
+            if preferences.aiAnswerModeEnabled {
+                aiAnswerOverlayController.setState(.processing)
 
-            historyStore.add(
-                CaptureRecord(
-                    imagePath: imageURL.path,
-                    extractedText: preferences.storeExtractedTextInHistory ? extractedText : nil,
-                    uploadedRemotePath: uploadOutcome.remotePath,
-                    uploadStatus: uploadOutcome.status,
-                    errorMessage: uploadOutcome.errorMessage
+                let extractedText = try await handleClipboardOutput(image: image)
+
+                do {
+                    let answer = try await aiAnswerService.answer(
+                        ocrText: extractedText ?? "",
+                        image: image,
+                        configuration: AIAnswerConfiguration(
+                            baseURL: preferences.aiAnswerBaseURL,
+                            model: preferences.aiAnswerModel,
+                            systemPrompt: preferences.aiAnswerSystemPrompt,
+                            apiKey: preferences.aiAnswerAPIKey
+                        )
+                    )
+                    aiAnswerOverlayController.setState(.answerReady(answer))
+                } catch {
+                    aiAnswerOverlayController.setState(.error("Failed to get answer"))
+                }
+
+                let uploadOutcome = await handleUploadIfNeeded(fileURL: imageURL)
+                historyStore.add(
+                    CaptureRecord(
+                        imagePath: imageURL.path,
+                        extractedText: preferences.storeExtractedTextInHistory ? extractedText : nil,
+                        uploadedRemotePath: uploadOutcome.remotePath,
+                        uploadStatus: uploadOutcome.status,
+                        errorMessage: uploadOutcome.errorMessage
+                    )
                 )
-            )
+            } else {
+                let extractedText = try await handleClipboardOutput(image: image)
+                let uploadOutcome = await handleUploadIfNeeded(fileURL: imageURL)
+
+                historyStore.add(
+                    CaptureRecord(
+                        imagePath: imageURL.path,
+                        extractedText: preferences.storeExtractedTextInHistory ? extractedText : nil,
+                        uploadedRemotePath: uploadOutcome.remotePath,
+                        uploadStatus: uploadOutcome.status,
+                        errorMessage: uploadOutcome.errorMessage
+                    )
+                )
+            }
         } catch {
             historyStore.add(
                 CaptureRecord(

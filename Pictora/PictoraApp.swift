@@ -20,7 +20,16 @@ struct SettingsRootView: View {
             SettingsView(
                 preferences: appState.preferences,
                 onShortcutChange: { appState.updateKeyboardShortcut() },
-                onLaunchAtLoginChange: { appState.updateLaunchAtLogin($0) }
+                onLaunchAtLoginChange: { appState.updateLaunchAtLogin($0) },
+                onAIConnectionTest: { await appState.testAIAnswerConnection() },
+                onAIEnabledChange: { enabled in
+                    if enabled {
+                        appState.aiAnswerOverlay.show()
+                        appState.aiAnswerOverlay.setState(.idle)
+                    } else {
+                        appState.aiAnswerOverlay.hide()
+                    }
+                }
             )
         } else {
             ProgressView()
@@ -47,6 +56,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let rcloneValidator = RcloneConfigValidator()
         let uploadService = RcloneUploadService(validator: rcloneValidator)
         let notificationService = UserNotificationService()
+        let aiAnswerService = AIAnswerService()
+        let aiAnswerOverlayController = AIAnswerOverlayController(clipboardService: clipboardService)
         let captureService = ScreenCaptureService()
         let captureCoordinator = CaptureCoordinator(
             preferences: preferences,
@@ -56,13 +67,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             ocrService: ocrService,
             clipboardService: clipboardService,
             uploadService: uploadService,
-            notificationService: notificationService
+            notificationService: notificationService,
+            aiAnswerService: aiAnswerService,
+            aiAnswerOverlayController: aiAnswerOverlayController
         )
 
         appState = AppState(
             preferences: preferences,
             historyStore: historyStore,
             captureCoordinator: captureCoordinator,
+            aiAnswerService: aiAnswerService,
+            aiAnswerOverlayController: aiAnswerOverlayController,
             launchedAtLogin: wasLaunchedAtLogin
         )
         appState?.configure()

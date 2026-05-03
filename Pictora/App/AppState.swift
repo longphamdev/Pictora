@@ -8,6 +8,10 @@ final class AppState: ObservableObject {
     let preferences: AppPreferences
     let historyStore: CaptureHistoryStore
     let captureCoordinator: CaptureCoordinator
+    private let aiAnswerService: AIAnswerService
+    private let aiAnswerOverlayController: AIAnswerOverlayController
+
+    var aiAnswerOverlay: AIAnswerOverlayController { aiAnswerOverlayController }
     private let launchedAtLogin: Bool
 
     private var menuBarController: MenuBarController?
@@ -21,17 +25,22 @@ final class AppState: ObservableObject {
         case captureRegion = 1
         case captureFullScreen = 2
         case toggleClipboardMode = 3
+        case toggleAIAnswerMode = 4
     }
 
     init(
         preferences: AppPreferences,
         historyStore: CaptureHistoryStore,
         captureCoordinator: CaptureCoordinator,
+        aiAnswerService: AIAnswerService,
+        aiAnswerOverlayController: AIAnswerOverlayController,
         launchedAtLogin: Bool
     ) {
         self.preferences = preferences
         self.historyStore = historyStore
         self.captureCoordinator = captureCoordinator
+        self.aiAnswerService = aiAnswerService
+        self.aiAnswerOverlayController = aiAnswerOverlayController
         self.launchedAtLogin = launchedAtLogin
     }
 
@@ -87,6 +96,52 @@ final class AppState: ObservableObject {
         preferences.toggleClipboardMode()
         menuBarController?.refreshModeIndicator()
         NSSound.beep()
+    }
+
+    func toggleAIAnswerMode() {
+        guard preferences.isAIAnswerModeAvailable else {
+            NSSound.beep()
+            showSettingsWindow()
+            return
+        }
+
+        if preferences.aiAnswerModeEnabled {
+            disableAIAnswerMode()
+        } else {
+            enableAIAnswerMode()
+        }
+        menuBarController?.refreshModeIndicator()
+        NSSound.beep()
+    }
+
+    private func enableAIAnswerMode() {
+        preferences.aiAnswerModeEnabled = true
+        aiAnswerOverlayController.show()
+        aiAnswerOverlayController.setState(.idle)
+    }
+
+    private func disableAIAnswerMode() {
+        preferences.aiAnswerModeEnabled = false
+        aiAnswerOverlayController.hide()
+    }
+
+    func testAIAnswerConnection() async -> String? {
+        let configuration = AIAnswerConfiguration(
+            baseURL: preferences.aiAnswerBaseURL,
+            model: preferences.aiAnswerModel,
+            systemPrompt: preferences.aiAnswerSystemPrompt,
+            apiKey: preferences.aiAnswerAPIKey
+        )
+
+        do {
+            try await aiAnswerService.testConnection(configuration: configuration)
+            preferences.aiAnswerConnectionTestPassed = true
+            return nil
+        } catch {
+            preferences.aiAnswerConnectionTestPassed = false
+            preferences.aiAnswerModeEnabled = false
+            return error.localizedDescription
+        }
     }
 
     func captureRegion() {
@@ -146,7 +201,20 @@ final class AppState: ObservableObject {
                 rootView: SettingsView(
                     preferences: preferences,
                     onShortcutChange: { [weak self] in self?.updateKeyboardShortcut() },
-                    onLaunchAtLoginChange: { [weak self] in self?.updateLaunchAtLogin($0) }
+                    onLaunchAtLoginChange: { [weak self] in self?.updateLaunchAtLogin($0) },
+                    onAIConnectionTest: { [weak self] in
+                        guard let self else { return "App state unavailable" }
+                        return await self.testAIAnswerConnection()
+                    },
+                    onAIEnabledChange: { [weak self] enabled in
+                        guard let self else { return }
+                        if enabled {
+                            self.aiAnswerOverlayController.show()
+                            self.aiAnswerOverlayController.setState(.idle)
+                        } else {
+                            self.aiAnswerOverlayController.hide()
+                        }
+                    }
                 )
             )
             controller = existing
@@ -156,7 +224,20 @@ final class AppState: ObservableObject {
                 rootView: SettingsView(
                     preferences: preferences,
                     onShortcutChange: { [weak self] in self?.updateKeyboardShortcut() },
-                    onLaunchAtLoginChange: { [weak self] in self?.updateLaunchAtLogin($0) }
+                    onLaunchAtLoginChange: { [weak self] in self?.updateLaunchAtLogin($0) },
+                    onAIConnectionTest: { [weak self] in
+                        guard let self else { return "App state unavailable" }
+                        return await self.testAIAnswerConnection()
+                    },
+                    onAIEnabledChange: { [weak self] enabled in
+                        guard let self else { return }
+                        if enabled {
+                            self.aiAnswerOverlayController.show()
+                            self.aiAnswerOverlayController.setState(.idle)
+                        } else {
+                            self.aiAnswerOverlayController.hide()
+                        }
+                    }
                 )
             )
             let created = NSWindowController(window: window)
@@ -179,6 +260,8 @@ final class AppState: ObservableObject {
                     self.captureFullScreen()
                 case .toggleClipboardMode:
                     self.toggleClipboardMode()
+                case .toggleAIAnswerMode:
+                    self.toggleAIAnswerMode()
                 }
             }
         }
@@ -186,7 +269,8 @@ final class AppState: ObservableObject {
         hotKeyManager?.updateShortcuts([
             HotKeyAction.captureRegion.rawValue: preferences.regionCaptureShortcut,
             HotKeyAction.captureFullScreen.rawValue: preferences.fullScreenCaptureShortcut,
-            HotKeyAction.toggleClipboardMode.rawValue: preferences.toggleClipboardModeShortcut
+            HotKeyAction.toggleClipboardMode.rawValue: preferences.toggleClipboardModeShortcut,
+            HotKeyAction.toggleAIAnswerMode.rawValue: preferences.aiAnswerShortcut
         ])
     }
 

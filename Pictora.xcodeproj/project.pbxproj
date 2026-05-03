@@ -32,6 +32,9 @@
 		D192267159FD8C615FC08212 /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B6D3FCF331455594213DA866 /* Cocoa.framework */; };
 		E49AA8B69F5D661E8351FCAA /* OnboardingViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C72349D7AC21D81F68882455 /* OnboardingViewModel.swift */; };
 		F17ECD0EF5B57E65FC860646 /* UserNotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65B19E57571B088625658B27 /* UserNotificationService.swift */; };
+			F17ECD0EF5B57E65FC860647 /* AIAnswerService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65B19E57571B088625658B28 /* AIAnswerService.swift */; };
+			F17ECD0EF5B57E65FC860648 /* AIAnswerOverlayController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65B19E57571B088625658B29 /* AIAnswerOverlayController.swift */; };
+			F17ECD0EF5B57E65FC860649 /* AIAnswerOverlayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65B19E57571B088625658B30 /* AIAnswerOverlayView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -48,6 +51,9 @@
 		611B1264EEEDB217DF67C9B4 /* AppConfig.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppConfig.swift; path = Pictora/Features/Settings/AppConfig.swift; sourceTree = "<group>"; };
 		650740C1E53DEBC14F27F2EC /* LocalStorageService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LocalStorageService.swift; path = Pictora/Services/Storage/LocalStorageService.swift; sourceTree = "<group>"; };
 		65B19E57571B088625658B27 /* UserNotificationService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = UserNotificationService.swift; path = Pictora/Services/Notifications/UserNotificationService.swift; sourceTree = "<group>"; };
+			65B19E57571B088625658B28 /* AIAnswerService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AIAnswerService.swift; path = Pictora/Services/AI/AIAnswerService.swift; sourceTree = "<group>"; };
+			65B19E57571B088625658B29 /* AIAnswerOverlayController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AIAnswerOverlayController.swift; path = Pictora/Features/AIAnswer/AIAnswerOverlayController.swift; sourceTree = "<group>"; };
+			65B19E57571B088625658B30 /* AIAnswerOverlayView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AIAnswerOverlayView.swift; path = Pictora/Features/AIAnswer/AIAnswerOverlayView.swift; sourceTree = "<group>"; };
 		7183E33EE736812F2BC8E4F7 /* ScreenRecordingPermissionService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ScreenRecordingPermissionService.swift; path = Pictora/Services/Permissions/ScreenRecordingPermissionService.swift; sourceTree = "<group>"; };
 		7A29C52BBC96F72F0091D3D4 /* RcloneUploadService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RcloneUploadService.swift; path = Pictora/Services/Cloud/RcloneUploadService.swift; sourceTree = "<group>"; };
 		7B641E1E345A0D4DE5F43FEE /* AppPreferences.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppPreferences.swift; path = Pictora/Features/Settings/AppPreferences.swift; sourceTree = "<group>"; };
@@ -125,6 +131,9 @@
 				7A29C52BBC96F72F0091D3D4 /* RcloneUploadService.swift */,
 				E7516982DD49F550BA3412A9 /* RcloneConfigValidator.swift */,
 				65B19E57571B088625658B27 /* UserNotificationService.swift */,
+					65B19E57571B088625658B28 /* AIAnswerService.swift */,
+					65B19E57571B088625658B29 /* AIAnswerOverlayController.swift */,
+					65B19E57571B088625658B30 /* AIAnswerOverlayView.swift */,
 				A3BB48AE41DC169E327B237E /* ClipboardService.swift */,
 				D7036AC5C9D98E29B9D3E594 /* Assets.xcassets */,
 			);
@@ -272,6 +281,9 @@
 				29F658C0DDC8D11318EFD9FD /* RcloneUploadService.swift in Sources */,
 				27149043EC4C707160C122AD /* RcloneConfigValidator.swift in Sources */,
 				F17ECD0EF5B57E65FC860646 /* UserNotificationService.swift in Sources */,
+					F17ECD0EF5B57E65FC860647 /* AIAnswerService.swift in Sources */,
+					F17ECD0EF5B57E65FC860648 /* AIAnswerOverlayController.swift in Sources */,
+					F17ECD0EF5B57E65FC860649 /* AIAnswerOverlayView.swift in Sources */,
 				A92C30723A9BF65741CE8634 /* ClipboardService.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

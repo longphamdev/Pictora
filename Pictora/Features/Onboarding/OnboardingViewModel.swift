@@ -3,6 +3,7 @@ import Foundation
 @MainActor
 final class OnboardingViewModel: ObservableObject {
     @Published private(set) var permissionGranted = false
+    @Published private(set) var isRequesting = false
     private var hasRequestedAutomatically = false
 
     private let permissionService: ScreenRecordingPermissionService
@@ -37,7 +38,9 @@ final class OnboardingViewModel: ObservableObject {
     }
 
     func requestPermission() {
+        isRequesting = true
         let granted = permissionService.requestAccess()
+        isRequesting = false
         refreshStatus()
         if granted || permissionGranted {
             onContinue()
