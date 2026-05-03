@@ -22,7 +22,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Architecture overview
 
 - App is macOS menu bar utility (`Pictora` target) built with SwiftUI + AppKit integration.
-- Entry point is `Pictora/PictoraApp.swift`; dependency graph is composed manually in `AppDelegate.applicationDidFinishLaunching` and injected into one shared `AppState`.
+- Entry point is `Pictora/PictoraApp.swift`; all services are composed manually in `AppDelegate.applicationDidFinishLaunching` and injected into a single shared `AppState`. No property injection or external DI framework.
+- `AppState` holds cached references to its window controllers (`onboardingWindowController`, `settingsWindowController`, `historyWindowController`); new windows are created on first show and reused thereafter.
 - `Pictora/App/AppState.swift` is central orchestrator for lifecycle, onboarding gate, menu bar actions, window management, and global hotkey registration/update.
 
 ## Main runtime flows
@@ -34,6 +35,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   4) optional OCR (`TextRecognitionService` with Vision),
   5) optional cloud upload (`RcloneUploadService`),
   6) append in-memory record (`CaptureHistoryStore`).
+- When `preferences.aiAnswerModeEnabled` is true, the capture flow branches after OCR: `AIAnswerService` sends the extracted text to the configured OpenAI-compatible endpoint and the result is displayed in `AIAnswerOverlayController`. See `AIAnswerService`, `AIAnswerOverlayController`, and `AIAnswerOverlayView`.
 - Menu bar UI is defined in `Pictora/App/MenuBar/MenuBarController.swift`; actions delegate back to `AppState` / capture coordinator.
 - First-launch and permission onboarding are handled by `OnboardingViewModel` + `ScreenRecordingPermissionService` and routed by `AppState`.
 
@@ -42,6 +44,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - User settings persist to `~/.config/pictora/config.json` via `AppConfigStore`.
 - `AppConfigStore` includes migration path from legacy `UserDefaults`.
 - `AppPreferences` is observable wrapper used directly by settings UI; writes are immediate.
+- Changing any AI config field (`aiAnswerBaseURL`, `aiAnswerModel`, `aiAnswerSystemPrompt`, `aiAnswerAPIKey`) calls `handleAIConfigChange()`, which resets `aiAnswerConnectionTestPassed` and `aiAnswerModeEnabled` to false. The enable toggle stays locked until the next successful "Test Connection."
 - Capture history is session-only (in-memory); no persisted history store yet.
 
 ## Integration boundaries and constraints
