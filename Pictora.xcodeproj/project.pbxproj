@@ -35,6 +35,7 @@
 			F17ECD0EF5B57E65FC860647 /* AIAnswerService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65B19E57571B088625658B28 /* AIAnswerService.swift */; };
 			F17ECD0EF5B57E65FC860648 /* AIAnswerOverlayController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65B19E57571B088625658B29 /* AIAnswerOverlayController.swift */; };
 			F17ECD0EF5B57E65FC860649 /* AIAnswerOverlayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65B19E57571B088625658B30 /* AIAnswerOverlayView.swift */; };
+		F17ECD0EF5B57E65FC860651 /* ImageProcessingService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F17ECD0EF5B57E65FC860650 /* ImageProcessingService.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -67,6 +68,7 @@
 		D7036AC5C9D98E29B9D3E594 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = Pictora/Assets.xcassets; sourceTree = "<group>"; };
 		E7516982DD49F550BA3412A9 /* RcloneConfigValidator.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RcloneConfigValidator.swift; path = Pictora/Services/Cloud/RcloneConfigValidator.swift; sourceTree = "<group>"; };
 		F3EC209847442ADB16B35896 /* SettingsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SettingsView.swift; path = Pictora/Features/Settings/SettingsView.swift; sourceTree = "<group>"; };
+		F17ECD0EF5B57E65FC860650 /* ImageProcessingService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ImageProcessingService.swift; path = Pictora/Utilities/ImageProcessingService.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -136,6 +138,7 @@
 					65B19E57571B088625658B30 /* AIAnswerOverlayView.swift */,
 				A3BB48AE41DC169E327B237E /* ClipboardService.swift */,
 				D7036AC5C9D98E29B9D3E594 /* Assets.xcassets */,
+				F17ECD0EF5B57E65FC860650 /* ImageProcessingService.swift */,
 			);
 			name = Pictora;
 			sourceTree = SOURCE_ROOT;
@@ -284,6 +287,7 @@
 					F17ECD0EF5B57E65FC860647 /* AIAnswerService.swift in Sources */,
 					F17ECD0EF5B57E65FC860648 /* AIAnswerOverlayController.swift in Sources */,
 					F17ECD0EF5B57E65FC860649 /* AIAnswerOverlayView.swift in Sources */,
+					F17ECD0EF5B57E65FC860651 /* ImageProcessingService.swift in Sources */,
 				A92C30723A9BF65741CE8634 /* ClipboardService.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

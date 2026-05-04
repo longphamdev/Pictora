@@ -56,7 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let rcloneValidator = RcloneConfigValidator()
         let uploadService = RcloneUploadService(validator: rcloneValidator)
         let notificationService = UserNotificationService()
-        let aiAnswerService = AIAnswerService()
+        let aiAnswerService = AIAnswerService(imageProcessingService: ImageProcessingService())
         let aiAnswerOverlayController = AIAnswerOverlayController(clipboardService: clipboardService)
         let captureService = ScreenCaptureService()
         let captureCoordinator = CaptureCoordinator(

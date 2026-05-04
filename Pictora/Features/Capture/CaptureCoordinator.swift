@@ -41,27 +41,34 @@ final class CaptureCoordinator {
 
     func capture(kind: CaptureKind) async {
         guard permissionService.currentStatus() == .granted else {
-            historyStore.add(
-                CaptureRecord(
-                    imagePath: "Capture blocked",
-                    extractedText: nil,
-                    uploadedRemotePath: nil,
-                    uploadStatus: .failed,
-                    errorMessage: "Screen Recording permission is required before capture can be used."
+            await MainActor.run {
+                historyStore.add(
+                    CaptureRecord(
+                        imagePath: "Capture blocked",
+                        extractedText: nil,
+                        uploadedRemotePath: nil,
+                        uploadStatus: .failed,
+                        errorMessage: "Screen Recording permission is required before capture can be used."
+                    )
                 )
-            )
+            }
             return
         }
 
         do {
             let image = try await captureService.captureImage(kind: kind)
-            let imageURL = try storageService.save(image: image, directoryPath: preferences.localSaveDirectory)
+            let result = try await storageService.save(image: image, directoryPath: preferences.localSaveDirectory)
+            let imageURL = result.url
+            let thumbnailURL = result.thumbnailURL
+
             if preferences.notificationsEnabled {
                 notificationService.notifyCaptureSaved(localPath: imageURL.path)
             }
 
             if preferences.aiAnswerModeEnabled {
-                aiAnswerOverlayController.setState(.processing)
+                await MainActor.run {
+                    aiAnswerOverlayController.setState(.processing)
+                }
 
                 let extractedText = try await handleClipboardOutput(image: image)
 
@@ -76,45 +83,57 @@ final class CaptureCoordinator {
                             apiKey: preferences.aiAnswerAPIKey
                         )
                     )
-                    aiAnswerOverlayController.setState(.answerReady(answer))
+                    await MainActor.run {
+                        aiAnswerOverlayController.setState(.answerReady(answer))
+                    }
                 } catch {
-                    aiAnswerOverlayController.setState(.error("Failed to get answer"))
+                    await MainActor.run {
+                        aiAnswerOverlayController.setState(.error("Failed to get answer"))
+                    }
                 }
 
                 let uploadOutcome = await handleUploadIfNeeded(fileURL: imageURL)
-                historyStore.add(
-                    CaptureRecord(
-                        imagePath: imageURL.path,
-                        extractedText: preferences.storeExtractedTextInHistory ? extractedText : nil,
-                        uploadedRemotePath: uploadOutcome.remotePath,
-                        uploadStatus: uploadOutcome.status,
-                        errorMessage: uploadOutcome.errorMessage
+                await MainActor.run {
+                    historyStore.add(
+                        CaptureRecord(
+                            imagePath: imageURL.path,
+                            thumbnailPath: thumbnailURL.path,
+                            extractedText: preferences.storeExtractedTextInHistory ? extractedText : nil,
+                            uploadedRemotePath: uploadOutcome.remotePath,
+                            uploadStatus: uploadOutcome.status,
+                            errorMessage: uploadOutcome.errorMessage
+                        )
                     )
-                )
+                }
             } else {
                 let extractedText = try await handleClipboardOutput(image: image)
                 let uploadOutcome = await handleUploadIfNeeded(fileURL: imageURL)
 
+                await MainActor.run {
+                    historyStore.add(
+                        CaptureRecord(
+                            imagePath: imageURL.path,
+                            thumbnailPath: thumbnailURL.path,
+                            extractedText: preferences.storeExtractedTextInHistory ? extractedText : nil,
+                            uploadedRemotePath: uploadOutcome.remotePath,
+                            uploadStatus: uploadOutcome.status,
+                            errorMessage: uploadOutcome.errorMessage
+                        )
+                    )
+                }
+            }
+        } catch {
+            await MainActor.run {
                 historyStore.add(
                     CaptureRecord(
-                        imagePath: imageURL.path,
-                        extractedText: preferences.storeExtractedTextInHistory ? extractedText : nil,
-                        uploadedRemotePath: uploadOutcome.remotePath,
-                        uploadStatus: uploadOutcome.status,
-                        errorMessage: uploadOutcome.errorMessage
+                        imagePath: "Capture failed",
+                        extractedText: nil,
+                        uploadedRemotePath: nil,
+                        uploadStatus: .failed,
+                        errorMessage: error.localizedDescription
                     )
                 )
             }
-        } catch {
-            historyStore.add(
-                CaptureRecord(
-                    imagePath: "Capture failed",
-                    extractedText: nil,
-                    uploadedRemotePath: nil,
-                    uploadStatus: .failed,
-                    errorMessage: error.localizedDescription
-                )
-            )
         }
     }
 

@@ -4,6 +4,7 @@ struct CaptureRecord: Identifiable, Codable, Equatable {
     let id: UUID
     let createdAt: Date
     let imagePath: String
+    let thumbnailPath: String?
     let extractedText: String?
     let uploadedRemotePath: String?
     let uploadStatus: UploadStatus
@@ -13,6 +14,7 @@ struct CaptureRecord: Identifiable, Codable, Equatable {
         id: UUID = UUID(),
         createdAt: Date = Date(),
         imagePath: String,
+        thumbnailPath: String? = nil,
         extractedText: String? = nil,
         uploadedRemotePath: String? = nil,
         uploadStatus: UploadStatus = .notStarted,
@@ -21,6 +23,7 @@ struct CaptureRecord: Identifiable, Codable, Equatable {
         self.id = id
         self.createdAt = createdAt
         self.imagePath = imagePath
+        self.thumbnailPath = thumbnailPath
         self.extractedText = extractedText
         self.uploadedRemotePath = uploadedRemotePath
         self.uploadStatus = uploadStatus

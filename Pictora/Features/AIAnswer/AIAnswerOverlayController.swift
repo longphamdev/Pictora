@@ -14,8 +14,8 @@ final class AIAnswerOverlayController {
     func show() {
         if window == nil {
             let panel = NSPanel(
-                contentRect: NSRect(x: 0, y: 0, width: 340, height: 100),
-                styleMask: [.nonactivatingPanel, .borderless],
+                contentRect: NSRect(x: 0, y: 0, width: 340, height: 400),
+                styleMask: [.nonactivatingPanel, .borderless, .resizable],
                 backing: .buffered,
                 defer: false
             )
@@ -29,6 +29,8 @@ final class AIAnswerOverlayController {
             panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
             panel.isMovableByWindowBackground = true
             panel.becomesKeyOnlyIfNeeded = true
+            panel.minSize = NSSize(width: 300, height: 200)
+            panel.maxSize = NSSize(width: 600, height: NSScreen.main?.visibleFrame.height ?? 1000)
             panel.alphaValue = 0
             window = panel
         }
@@ -79,21 +81,12 @@ final class AIAnswerOverlayController {
 
         let content = AIAnswerOverlayView(state: state) { [weak self] in
             guard let self else { return }
-            if case .answerReady(let answer) = self.state {
-                self.clipboardService.copy(text: answer)
-                self.setState(.copied)
-            }
+            self.setState(.idle)
         }
 
         let hostingView = NSHostingView(rootView: content)
-        hostingView.layoutSubtreeIfNeeded()
-        let fittingSize = hostingView.fittingSize
-        let newHeight = max(fittingSize.height + 10, 80)
-        let newWidth: CGFloat = 340
-
         window.contentView = hostingView
-        window.setContentSize(NSSize(width: newWidth, height: newHeight))
-        hostingView.frame = NSRect(x: 0, y: 0, width: newWidth, height: newHeight)
+        hostingView.frame = window.contentView?.bounds ?? .zero
     }
 
     private func positionTopRight() {

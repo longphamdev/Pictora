@@ -29,6 +29,12 @@ enum AIAnswerServiceError: LocalizedError {
 }
 
 final class AIAnswerService {
+    private let imageProcessingService: ImageProcessingService
+
+    init(imageProcessingService: ImageProcessingService = ImageProcessingService()) {
+        self.imageProcessingService = imageProcessingService
+    }
+
     func testConnection(configuration: AIAnswerConfiguration) async throws {
         _ = try await sendTextPrompt("Reply with OK.", imageData: nil, configuration: configuration)
     }
@@ -39,7 +45,7 @@ final class AIAnswerService {
             throw AIAnswerServiceError.emptyOCRText
         }
 
-        let imageData: Data? = image?.pngData
+        let imageData: Data? = image.map { imageProcessingService.jpegData(for: $0) } ?? nil
         return try await sendTextPrompt(trimmed, imageData: imageData, configuration: configuration)
     }
 
@@ -65,7 +71,7 @@ final class AIAnswerService {
                         "role": "user",
                         "content": [
                             ["type": "text", "text": userPrompt],
-                            ["type": "image_url", "image_url": ["url": "data:image/png;base64,\(base64Image)"]]
+                            ["type": "image_url", "image_url": ["url": "data:image/jpeg;base64,\(base64Image)"]]
                         ]
                     ]
                 ]
@@ -112,14 +118,4 @@ private struct ChatCompletionsResponse: Decodable {
     }
 
     let choices: [Choice]
-}
-
-extension NSImage {
-    var pngData: Data? {
-        guard let cgImage = cgImage(forProposedRect: nil, context: nil, hints: nil) else {
-            return nil
-        }
-        let bitmapRep = NSBitmapImageRep(cgImage: cgImage)
-        return bitmapRep.representation(using: .png, properties: [:])
-    }
 }
