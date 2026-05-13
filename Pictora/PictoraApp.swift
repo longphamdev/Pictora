@@ -29,6 +29,13 @@ struct SettingsRootView: View {
                     } else {
                         appState.aiAnswerOverlay.hide()
                     }
+                },
+                onFetchModels: {
+                    do {
+                        return try await appState.fetchAvailableModels()
+                    } catch {
+                        return []
+                    }
                 }
             )
         } else {

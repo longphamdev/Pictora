@@ -39,6 +39,25 @@ final class AIAnswerService {
         _ = try await sendTextPrompt("Reply with OK.", imageData: nil, configuration: configuration)
     }
 
+    func fetchAvailableModels(configuration: AIAnswerConfiguration) async throws -> [String] {
+        guard let baseURL = URL(string: configuration.baseURL.trimmingCharacters(in: .whitespacesAndNewlines)) else {
+            throw AIAnswerServiceError.invalidBaseURL
+        }
+
+        var request = URLRequest(url: baseURL.appending(path: "models"))
+        request.httpMethod = "GET"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("Bearer \(configuration.apiKey)", forHTTPHeaderField: "Authorization")
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let httpResponse = response as? HTTPURLResponse, (200...299).contains(httpResponse.statusCode) else {
+            throw AIAnswerServiceError.httpError("Failed to fetch models (status: \((response as? HTTPURLResponse)?.statusCode.description ?? "unknown")).")
+        }
+
+        let decoded = try JSONDecoder().decode(ModelsListResponse.self, from: data)
+        return decoded.data.map(\.id)
+    }
+
     func answer(ocrText: String, image: NSImage?, configuration: AIAnswerConfiguration) async throws -> String {
         let trimmed = ocrText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty || image != nil else {
@@ -118,4 +137,12 @@ private struct ChatCompletionsResponse: Decodable {
     }
 
     let choices: [Choice]
+}
+
+private struct ModelsListResponse: Decodable {
+    struct Model: Decodable {
+        let id: String
+    }
+
+    let data: [Model]
 }

@@ -144,6 +144,16 @@ final class AppState: ObservableObject {
         }
     }
 
+    func fetchAvailableModels() async throws -> [String] {
+        let configuration = AIAnswerConfiguration(
+            baseURL: preferences.aiAnswerBaseURL,
+            model: preferences.aiAnswerModel,
+            systemPrompt: preferences.aiAnswerSystemPrompt,
+            apiKey: preferences.aiAnswerAPIKey
+        )
+        return try await aiAnswerService.fetchAvailableModels(configuration: configuration)
+    }
+
     func captureRegion() {
         Task { await captureCoordinator.capture(kind: .regionInteractive) }
     }
@@ -214,6 +224,14 @@ final class AppState: ObservableObject {
                         } else {
                             self.aiAnswerOverlayController.hide()
                         }
+                    },
+                    onFetchModels: { [weak self] in
+                        guard let self else { return [] }
+                        do {
+                            return try await self.fetchAvailableModels()
+                        } catch {
+                            return []
+                        }
                     }
                 )
             )
@@ -236,6 +254,14 @@ final class AppState: ObservableObject {
                             self.aiAnswerOverlayController.setState(.idle)
                         } else {
                             self.aiAnswerOverlayController.hide()
+                        }
+                    },
+                    onFetchModels: { [weak self] in
+                        guard let self else { return [] }
+                        do {
+                            return try await self.fetchAvailableModels()
+                        } catch {
+                            return []
                         }
                     }
                 )

@@ -63,6 +63,11 @@ final class AppPreferences: ObservableObject {
         && !aiAnswerAPIKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
+    var isAIAnswerBaseURLAndAPIKeyComplete: Bool {
+        !aiAnswerBaseURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        && !aiAnswerAPIKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     var isAIAnswerModeAvailable: Bool {
         isAIAnswerConfigComplete && aiAnswerConnectionTestPassed
     }

@@ -7,12 +7,16 @@ struct SettingsView: View {
     let onLaunchAtLoginChange: (Bool) -> Void
     let onAIConnectionTest: () async -> String?
     let onAIEnabledChange: (Bool) -> Void
+    let onFetchModels: () async -> [String]
 
     @State private var aiTestMessage: String?
     @State private var aiTestSucceeded = false
     @State private var isTestingAIConnection = false
     @State private var previousAIEnabled = false
     @State private var selectedTab: SettingsTab = .general
+    @State private var availableModels: [String] = []
+    @State private var isFetchingModels = false
+    @State private var modelsError: String?
 
     private let rcloneValidator = RcloneConfigValidator()
     private let notificationService = UserNotificationService()
@@ -166,10 +170,49 @@ struct SettingsView: View {
         Form {
             Section {
                 TextField("OpenAI-compatible base URL", text: $preferences.aiAnswerBaseURL)
-                TextField("Model", text: $preferences.aiAnswerModel)
+                SecureField("API key", text: $preferences.aiAnswerAPIKey)
+
+                HStack(spacing: 10) {
+                    Button {
+                        Task {
+                            isFetchingModels = true
+                            modelsError = nil
+                            let models = await onFetchModels()
+                            isFetchingModels = false
+                            availableModels = models
+                            if models.isEmpty {
+                                modelsError = "No models found. Enter model manually."
+                            }
+                        }
+                    } label: {
+                        Label("Fetch Models", systemImage: "arrow.clockwise")
+                    }
+                    .disabled(!preferences.isAIAnswerBaseURLAndAPIKeyComplete || isFetchingModels)
+
+                    if isFetchingModels {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+                }
+
+                if !availableModels.isEmpty {
+                    Picker("Model", selection: $preferences.aiAnswerModel) {
+                        ForEach(availableModels, id: \.self) { model in
+                            Text(model).tag(model)
+                        }
+                    }
+                } else {
+                    TextField("Model", text: $preferences.aiAnswerModel)
+                }
+
+                if let modelsError {
+                    Text(modelsError)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
                 TextField("System prompt", text: $preferences.aiAnswerSystemPrompt, axis: .vertical)
                     .lineLimit(2...4)
-                SecureField("API key", text: $preferences.aiAnswerAPIKey)
             } header: {
                 Label("Connection", systemImage: "network")
             } footer: {
