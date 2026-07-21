@@ -36,6 +36,21 @@
 			F17ECD0EF5B57E65FC860648 /* AIAnswerOverlayController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65B19E57571B088625658B29 /* AIAnswerOverlayController.swift */; };
 			F17ECD0EF5B57E65FC860649 /* AIAnswerOverlayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65B19E57571B088625658B30 /* AIAnswerOverlayView.swift */; };
 		F17ECD0EF5B57E65FC860651 /* ImageProcessingService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F17ECD0EF5B57E65FC860650 /* ImageProcessingService.swift */; };
+		ANNO00010000000000000001 /* AnnotationDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = ANNO00020000000000000001 /* AnnotationDocument.swift */; };
+		ANNO00010000000000000002 /* AnnotationCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = ANNO00020000000000000002 /* AnnotationCoordinator.swift */; };
+		ANNO00010000000000000003 /* AnnotationSettingsPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = ANNO00020000000000000003 /* AnnotationSettingsPane.swift */; };
+		ANNO00010000000000000004 /* AnnotationEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ANNO00020000000000000004 /* AnnotationEditorView.swift */; };
+		ANNO00010000000000000005 /* AnnotationEditorViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = ANNO00020000000000000005 /* AnnotationEditorViewModel.swift */; };
+		ANNO00010000000000000006 /* AnnotationCanvasView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ANNO00020000000000000006 /* AnnotationCanvasView.swift */; };
+		ANNO00010000000000000007 /* AnnotationEditorWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = ANNO00020000000000000007 /* AnnotationEditorWindowController.swift */; };
+		ANNO00010000000000000008 /* AnnotationRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = ANNO00020000000000000008 /* AnnotationRenderer.swift */; };
+		ANNO00010000000000000009 /* AnnotationExportService.swift in Sources */ = {isa = PBXBuildFile; fileRef = ANNO00020000000000000009 /* AnnotationExportService.swift */; };
+		ANNO0001000000000000000A /* AnnotationViewportTransform.swift in Sources */ = {isa = PBXBuildFile; fileRef = ANNO0002000000000000000A /* AnnotationViewportTransform.swift */; };
+		ANNO0001000000000000000B /* AnnotationCropInteraction.swift in Sources */ = {isa = PBXBuildFile; fileRef = ANNO0002000000000000000B /* AnnotationCropInteraction.swift */; };
+		ANNO0001000000000000000C /* AnnotationGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = ANNO0002000000000000000C /* AnnotationGeometry.swift */; };
+		ANNO0001000000000000000D /* AnnotationTextEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = ANNO0002000000000000000D /* AnnotationTextEditor.swift */; };
+		ANNO0001000000000000000E /* AnnotationTextLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = ANNO0002000000000000000E /* AnnotationTextLayout.swift */; };
+		ANNO0001000000000000000F /* AnnotationPerformance.swift in Sources */ = {isa = PBXBuildFile; fileRef = ANNO0002000000000000000F /* AnnotationPerformance.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -69,6 +84,21 @@
 		E7516982DD49F550BA3412A9 /* RcloneConfigValidator.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RcloneConfigValidator.swift; path = Pictora/Services/Cloud/RcloneConfigValidator.swift; sourceTree = "<group>"; };
 		F3EC209847442ADB16B35896 /* SettingsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SettingsView.swift; path = Pictora/Features/Settings/SettingsView.swift; sourceTree = "<group>"; };
 		F17ECD0EF5B57E65FC860650 /* ImageProcessingService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ImageProcessingService.swift; path = Pictora/Utilities/ImageProcessingService.swift; sourceTree = "<group>"; };
+		ANNO00020000000000000001 /* AnnotationDocument.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AnnotationDocument.swift; path = Pictora/Features/Annotation/AnnotationDocument.swift; sourceTree = "<group>"; };
+		ANNO00020000000000000002 /* AnnotationCoordinator.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AnnotationCoordinator.swift; path = Pictora/Features/Annotation/AnnotationCoordinator.swift; sourceTree = "<group>"; };
+		ANNO00020000000000000003 /* AnnotationSettingsPane.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AnnotationSettingsPane.swift; path = Pictora/Features/Annotation/AnnotationSettingsPane.swift; sourceTree = "<group>"; };
+		ANNO00020000000000000004 /* AnnotationEditorView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AnnotationEditorView.swift; path = Pictora/Features/Annotation/AnnotationEditorView.swift; sourceTree = "<group>"; };
+		ANNO00020000000000000005 /* AnnotationEditorViewModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AnnotationEditorViewModel.swift; path = Pictora/Features/Annotation/AnnotationEditorViewModel.swift; sourceTree = "<group>"; };
+		ANNO00020000000000000006 /* AnnotationCanvasView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AnnotationCanvasView.swift; path = Pictora/Features/Annotation/AnnotationCanvasView.swift; sourceTree = "<group>"; };
+		ANNO00020000000000000007 /* AnnotationEditorWindowController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AnnotationEditorWindowController.swift; path = Pictora/Features/Annotation/AnnotationEditorWindowController.swift; sourceTree = "<group>"; };
+		ANNO00020000000000000008 /* AnnotationRenderer.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AnnotationRenderer.swift; path = Pictora/Services/Annotation/AnnotationRenderer.swift; sourceTree = "<group>"; };
+		ANNO00020000000000000009 /* AnnotationExportService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AnnotationExportService.swift; path = Pictora/Services/Annotation/AnnotationExportService.swift; sourceTree = "<group>"; };
+		ANNO0002000000000000000A /* AnnotationViewportTransform.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AnnotationViewportTransform.swift; path = Pictora/Features/Annotation/AnnotationViewportTransform.swift; sourceTree = "<group>"; };
+		ANNO0002000000000000000B /* AnnotationCropInteraction.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AnnotationCropInteraction.swift; path = Pictora/Features/Annotation/AnnotationCropInteraction.swift; sourceTree = "<group>"; };
+		ANNO0002000000000000000C /* AnnotationGeometry.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AnnotationGeometry.swift; path = Pictora/Services/Annotation/AnnotationGeometry.swift; sourceTree = "<group>"; };
+		ANNO0002000000000000000D /* AnnotationTextEditor.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AnnotationTextEditor.swift; path = Pictora/Features/Annotation/AnnotationTextEditor.swift; sourceTree = "<group>"; };
+		ANNO0002000000000000000E /* AnnotationTextLayout.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AnnotationTextLayout.swift; path = Pictora/Services/Annotation/AnnotationTextLayout.swift; sourceTree = "<group>"; };
+		ANNO0002000000000000000F /* AnnotationPerformance.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AnnotationPerformance.swift; path = Pictora/Services/Annotation/AnnotationPerformance.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -139,6 +169,21 @@
 				A3BB48AE41DC169E327B237E /* ClipboardService.swift */,
 				D7036AC5C9D98E29B9D3E594 /* Assets.xcassets */,
 				F17ECD0EF5B57E65FC860650 /* ImageProcessingService.swift */,
+				ANNO00020000000000000001 /* AnnotationDocument.swift */,
+				ANNO00020000000000000002 /* AnnotationCoordinator.swift */,
+				ANNO00020000000000000003 /* AnnotationSettingsPane.swift */,
+				ANNO00020000000000000004 /* AnnotationEditorView.swift */,
+				ANNO00020000000000000005 /* AnnotationEditorViewModel.swift */,
+				ANNO00020000000000000006 /* AnnotationCanvasView.swift */,
+				ANNO00020000000000000007 /* AnnotationEditorWindowController.swift */,
+				ANNO00020000000000000008 /* AnnotationRenderer.swift */,
+				ANNO00020000000000000009 /* AnnotationExportService.swift */,
+				ANNO0002000000000000000A /* AnnotationViewportTransform.swift */,
+				ANNO0002000000000000000B /* AnnotationCropInteraction.swift */,
+				ANNO0002000000000000000C /* AnnotationGeometry.swift */,
+				ANNO0002000000000000000D /* AnnotationTextEditor.swift */,
+				ANNO0002000000000000000E /* AnnotationTextLayout.swift */,
+				ANNO0002000000000000000F /* AnnotationPerformance.swift */,
 			);
 			name = Pictora;
 			sourceTree = SOURCE_ROOT;
@@ -288,7 +333,22 @@
 					F17ECD0EF5B57E65FC860648 /* AIAnswerOverlayController.swift in Sources */,
 					F17ECD0EF5B57E65FC860649 /* AIAnswerOverlayView.swift in Sources */,
 					F17ECD0EF5B57E65FC860651 /* ImageProcessingService.swift in Sources */,
-				A92C30723A9BF65741CE8634 /* ClipboardService.swift in Sources */,
+					A92C30723A9BF65741CE8634 /* ClipboardService.swift in Sources */,
+				ANNO00010000000000000001 /* AnnotationDocument.swift in Sources */,
+				ANNO00010000000000000002 /* AnnotationCoordinator.swift in Sources */,
+				ANNO00010000000000000003 /* AnnotationSettingsPane.swift in Sources */,
+				ANNO00010000000000000004 /* AnnotationEditorView.swift in Sources */,
+				ANNO00010000000000000005 /* AnnotationEditorViewModel.swift in Sources */,
+				ANNO00010000000000000006 /* AnnotationCanvasView.swift in Sources */,
+				ANNO00010000000000000007 /* AnnotationEditorWindowController.swift in Sources */,
+				ANNO00010000000000000008 /* AnnotationRenderer.swift in Sources */,
+				ANNO00010000000000000009 /* AnnotationExportService.swift in Sources */,
+				ANNO0001000000000000000A /* AnnotationViewportTransform.swift in Sources */,
+				ANNO0001000000000000000B /* AnnotationCropInteraction.swift in Sources */,
+				ANNO0001000000000000000C /* AnnotationGeometry.swift in Sources */,
+				ANNO0001000000000000000D /* AnnotationTextEditor.swift in Sources */,
+				ANNO0001000000000000000E /* AnnotationTextLayout.swift in Sources */,
+				ANNO0001000000000000000F /* AnnotationPerformance.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

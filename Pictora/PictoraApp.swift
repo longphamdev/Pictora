@@ -19,6 +19,8 @@ struct SettingsRootView: View {
         if let appState = appDelegate.appState {
             SettingsView(
                 preferences: appState.preferences,
+                historyStore: appState.historyStore,
+                annotationCoordinator: appState.annotationCoordinator,
                 onShortcutChange: { appState.updateKeyboardShortcut() },
                 onLaunchAtLoginChange: { appState.updateLaunchAtLogin($0) },
                 onAIConnectionTest: { await appState.testAIAnswerConnection() },
@@ -36,7 +38,8 @@ struct SettingsRootView: View {
                     } catch {
                         return []
                     }
-                }
+                },
+                onOpenAnnotation: { appState.showAnnotationEditor() }
             )
         } else {
             ProgressView()
@@ -78,11 +81,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             aiAnswerService: aiAnswerService,
             aiAnswerOverlayController: aiAnswerOverlayController
         )
+        let annotationExportService = AnnotationExportService(
+            clipboardService: clipboardService
+        )
+        let annotationCoordinator = AnnotationCoordinator(
+            historyStore: historyStore,
+            exportService: annotationExportService
+        )
 
         appState = AppState(
             preferences: preferences,
             historyStore: historyStore,
             captureCoordinator: captureCoordinator,
+            annotationCoordinator: annotationCoordinator,
             aiAnswerService: aiAnswerService,
             aiAnswerOverlayController: aiAnswerOverlayController,
             launchedAtLogin: wasLaunchedAtLogin

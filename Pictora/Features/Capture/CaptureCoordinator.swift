@@ -9,7 +9,7 @@ final class CaptureCoordinator {
     private let captureService: ScreenCaptureService
     private let storageService: LocalStorageService
     private let ocrService: TextRecognitionService
-    private let clipboardService: ClipboardService
+    let clipboardService: ClipboardService
     private let uploadService: RcloneUploadService
     private let notificationService: UserNotificationService
     private let aiAnswerService: AIAnswerService
@@ -55,6 +55,8 @@ final class CaptureCoordinator {
             return
         }
 
+        let originalClipboardMode = preferences.clipboardMode
+
         do {
             let image = try await captureService.captureImage(kind: kind)
             let result = try await storageService.save(image: image, directoryPath: preferences.localSaveDirectory)
@@ -70,7 +72,7 @@ final class CaptureCoordinator {
                     aiAnswerOverlayController.setState(.processing)
                 }
 
-                let extractedText = try await handleClipboardOutput(image: image)
+                let extractedText = try await handleClipboardOutput(image: image, mode: originalClipboardMode)
 
                 do {
                     let answer = try await aiAnswerService.answer(
@@ -101,12 +103,13 @@ final class CaptureCoordinator {
                             extractedText: preferences.storeExtractedTextInHistory ? extractedText : nil,
                             uploadedRemotePath: uploadOutcome.remotePath,
                             uploadStatus: uploadOutcome.status,
-                            errorMessage: uploadOutcome.errorMessage
+                            errorMessage: uploadOutcome.errorMessage,
+                            captureMode: originalClipboardMode
                         )
                     )
                 }
             } else {
-                let extractedText = try await handleClipboardOutput(image: image)
+                let extractedText = try await handleClipboardOutput(image: image, mode: originalClipboardMode)
                 let uploadOutcome = await handleUploadIfNeeded(fileURL: imageURL)
 
                 await MainActor.run {
@@ -117,7 +120,8 @@ final class CaptureCoordinator {
                             extractedText: preferences.storeExtractedTextInHistory ? extractedText : nil,
                             uploadedRemotePath: uploadOutcome.remotePath,
                             uploadStatus: uploadOutcome.status,
-                            errorMessage: uploadOutcome.errorMessage
+                            errorMessage: uploadOutcome.errorMessage,
+                            captureMode: originalClipboardMode
                         )
                     )
                 }
@@ -137,8 +141,8 @@ final class CaptureCoordinator {
         }
     }
 
-    private func handleClipboardOutput(image: NSImage) async throws -> String? {
-        switch preferences.clipboardMode {
+    private func handleClipboardOutput(image: NSImage, mode: CaptureClipboardMode) async throws -> String? {
+        switch mode {
         case .ocrText:
             let text = try await ocrService.recognizeText(in: image)
             guard !text.isEmpty else {

@@ -9,6 +9,7 @@ struct CaptureRecord: Identifiable, Codable, Equatable {
     let uploadedRemotePath: String?
     let uploadStatus: UploadStatus
     let errorMessage: String?
+    let captureMode: CaptureClipboardMode?
 
     init(
         id: UUID = UUID(),
@@ -18,7 +19,8 @@ struct CaptureRecord: Identifiable, Codable, Equatable {
         extractedText: String? = nil,
         uploadedRemotePath: String? = nil,
         uploadStatus: UploadStatus = .notStarted,
-        errorMessage: String? = nil
+        errorMessage: String? = nil,
+        captureMode: CaptureClipboardMode? = nil
     ) {
         self.id = id
         self.createdAt = createdAt
@@ -28,6 +30,7 @@ struct CaptureRecord: Identifiable, Codable, Equatable {
         self.uploadedRemotePath = uploadedRemotePath
         self.uploadStatus = uploadStatus
         self.errorMessage = errorMessage
+        self.captureMode = captureMode
     }
 }
 

@@ -3,11 +3,14 @@ import SwiftUI
 
 struct SettingsView: View {
     @ObservedObject var preferences: AppPreferences
+    let historyStore: CaptureHistoryStore
+    let annotationCoordinator: AnnotationCoordinator
     let onShortcutChange: () -> Void
     let onLaunchAtLoginChange: (Bool) -> Void
     let onAIConnectionTest: () async -> String?
     let onAIEnabledChange: (Bool) -> Void
     let onFetchModels: () async -> [String]
+    let onOpenAnnotation: () -> Void
 
     @State private var aiTestMessage: String?
     @State private var aiTestSucceeded = false
@@ -76,6 +79,10 @@ struct SettingsView: View {
             storagePane
                 .tabItem { Label("Storage", systemImage: "externaldrive") }
                 .tag(SettingsTab.storage)
+
+            annotationPane
+                .tabItem { Label("Annotation", systemImage: "pencil.and.outline") }
+                .tag(SettingsTab.annotation)
         }
         .padding(20)
         .frame(width: 640)
@@ -329,6 +336,13 @@ struct SettingsView: View {
         .settingsPane()
     }
 
+    private var annotationPane: some View {
+        AnnotationSettingsPane(
+            coordinator: annotationCoordinator,
+            onOpenEditor: onOpenAnnotation
+        )
+    }
+
     private func shortcutRow(_ title: String, shortcut: Binding<KeyboardShortcut>) -> some View {
         LabeledContent(title) {
             ShortcutRecorderView(
@@ -345,6 +359,7 @@ private enum SettingsTab: Hashable {
     case capture
     case ai
     case storage
+    case annotation
 }
 
 private struct SettingsStatusRow: View {
@@ -373,7 +388,7 @@ private struct SettingsStatusRow: View {
     }
 }
 
-private extension View {
+extension View {
     func settingsPane() -> some View {
         self
             .formStyle(.grouped)

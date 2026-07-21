@@ -8,6 +8,7 @@ final class AppState: ObservableObject {
     let preferences: AppPreferences
     let historyStore: CaptureHistoryStore
     let captureCoordinator: CaptureCoordinator
+    let annotationCoordinator: AnnotationCoordinator
     private let aiAnswerService: AIAnswerService
     private let aiAnswerOverlayController: AIAnswerOverlayController
 
@@ -18,6 +19,7 @@ final class AppState: ObservableObject {
     private var historyWindowController: NSWindowController?
     private var settingsWindowController: NSWindowController?
     private var onboardingWindowController: NSWindowController?
+    private var annotationEditorWindowController: NSWindowController?
     private var hotKeyManager: GlobalHotKeyManager?
     private let permissionService = ScreenRecordingPermissionService()
 
@@ -32,6 +34,7 @@ final class AppState: ObservableObject {
         preferences: AppPreferences,
         historyStore: CaptureHistoryStore,
         captureCoordinator: CaptureCoordinator,
+        annotationCoordinator: AnnotationCoordinator,
         aiAnswerService: AIAnswerService,
         aiAnswerOverlayController: AIAnswerOverlayController,
         launchedAtLogin: Bool
@@ -39,6 +42,7 @@ final class AppState: ObservableObject {
         self.preferences = preferences
         self.historyStore = historyStore
         self.captureCoordinator = captureCoordinator
+        self.annotationCoordinator = annotationCoordinator
         self.aiAnswerService = aiAnswerService
         self.aiAnswerOverlayController = aiAnswerOverlayController
         self.launchedAtLogin = launchedAtLogin
@@ -179,6 +183,42 @@ final class AppState: ObservableObject {
         present(windowController: controller)
     }
 
+    func showAnnotationEditor() {
+        annotationCoordinator.refreshAvailability()
+        guard let loaded = annotationCoordinator.loadImageForEditing() else {
+            return
+        }
+
+        if let existing = annotationEditorWindowController {
+            existing.window?.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+
+        let renderer = AnnotationRenderer()
+        let exportService = AnnotationExportService(
+            clipboardService: captureCoordinator.clipboardService
+        )
+        let viewModel = AnnotationEditorViewModel(
+            sourceImage: loaded.source,
+            sourceURL: loaded.url,
+            record: loaded.record,
+            exportService: exportService,
+            renderer: renderer
+        )
+
+        let controller = AnnotationEditorWindowController(viewModel: viewModel) { [weak self] exported, path in
+            guard let self else { return }
+            self.annotationEditorWindowController = nil
+            if exported, let path = path {
+                self.annotationCoordinator.didExport(path: path.path)
+            }
+        }
+
+        annotationEditorWindowController = controller
+        controller.bringForward()
+    }
+
     func showOnboardingWindow() {
         let controller: NSWindowController
         let viewModel = OnboardingViewModel(permissionService: permissionService) { [weak self] in
@@ -210,6 +250,8 @@ final class AppState: ObservableObject {
             existing.window?.contentView = NSHostingView(
                 rootView: SettingsView(
                     preferences: preferences,
+                    historyStore: historyStore,
+                    annotationCoordinator: annotationCoordinator,
                     onShortcutChange: { [weak self] in self?.updateKeyboardShortcut() },
                     onLaunchAtLoginChange: { [weak self] in self?.updateLaunchAtLogin($0) },
                     onAIConnectionTest: { [weak self] in
@@ -232,6 +274,9 @@ final class AppState: ObservableObject {
                         } catch {
                             return []
                         }
+                    },
+                    onOpenAnnotation: { [weak self] in
+                        self?.showAnnotationEditor()
                     }
                 )
             )
@@ -241,6 +286,8 @@ final class AppState: ObservableObject {
             window.contentView = NSHostingView(
                 rootView: SettingsView(
                     preferences: preferences,
+                    historyStore: historyStore,
+                    annotationCoordinator: annotationCoordinator,
                     onShortcutChange: { [weak self] in self?.updateKeyboardShortcut() },
                     onLaunchAtLoginChange: { [weak self] in self?.updateLaunchAtLogin($0) },
                     onAIConnectionTest: { [weak self] in
@@ -263,6 +310,9 @@ final class AppState: ObservableObject {
                         } catch {
                             return []
                         }
+                    },
+                    onOpenAnnotation: { [weak self] in
+                        self?.showAnnotationEditor()
                     }
                 )
             )

@@ -12,4 +12,10 @@ final class ClipboardService {
         pasteboard.clearContents()
         pasteboard.writeObjects([image])
     }
+
+    @MainActor
+    func copy(cgImage: CGImage) {
+        let nsImage = NSImage(cgImage: cgImage, size: NSSize(width: cgImage.width, height: cgImage.height))
+        copy(image: nsImage)
+    }
 }
