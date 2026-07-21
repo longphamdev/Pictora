@@ -22,6 +22,9 @@ final class AppPreferences: ObservableObject {
     @Published var aiAnswerConnectionTestPassed: Bool { didSet { persist() } }
     @Published var aiAnswerModeEnabled: Bool { didSet { persist() } }
     @Published var aiAnswerShortcut: KeyboardShortcut { didSet { persist() } }
+    @Published var autoTypeCPM: Int { didSet { persist() } }
+    @Published var autoTypeDelay: TimeInterval { didSet { persist() } }
+    @Published var autoTypeShortcut: KeyboardShortcut { didSet { persist() } }
     @Published var completedOnboarding: Bool { didSet { persist() } }
 
     private let configStore: AppConfigStore
@@ -49,6 +52,9 @@ final class AppPreferences: ObservableObject {
         self.aiAnswerConnectionTestPassed = config.aiAnswerConnectionTestPassed
         self.aiAnswerModeEnabled = config.aiAnswerModeEnabled
         self.aiAnswerShortcut = config.aiAnswerShortcut
+        self.autoTypeCPM = config.autoTypeCPM
+        self.autoTypeDelay = config.autoTypeDelay
+        self.autoTypeShortcut = config.autoTypeShortcut
         self.completedOnboarding = config.completedOnboarding
     }
 
@@ -99,6 +105,9 @@ final class AppPreferences: ObservableObject {
                 aiAnswerConnectionTestPassed: aiAnswerConnectionTestPassed,
                 aiAnswerModeEnabled: aiAnswerModeEnabled,
                 aiAnswerShortcut: aiAnswerShortcut,
+                autoTypeCPM: autoTypeCPM,
+                autoTypeDelay: autoTypeDelay,
+                autoTypeShortcut: autoTypeShortcut,
                 completedOnboarding: completedOnboarding
             )
         )

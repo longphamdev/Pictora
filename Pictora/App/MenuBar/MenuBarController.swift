@@ -9,6 +9,10 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private let startInMinimalItem = NSMenuItem(title: "Start in Minimal", action: #selector(toggleStartInMinimalMode), keyEquivalent: "")
     private let clipboardModeItem = NSMenuItem(title: "Clipboard Mode", action: #selector(toggleClipboardMode), keyEquivalent: "")
     private let aiAnswerModeItem = NSMenuItem(title: "AI Answer Mode", action: #selector(toggleAIAnswerMode), keyEquivalent: "")
+    private let autoTypeStatusItem = NSMenuItem(title: "Auto Type: Ready", action: nil, keyEquivalent: "")
+    private let autoTypeShortcutItem = NSMenuItem(title: "Shortcut", action: nil, keyEquivalent: "")
+    private let autoTypeSettingsItem = NSMenuItem(title: "Auto Type Settings", action: #selector(showAutoTypeSettings), keyEquivalent: "")
+    private let stopAutoTypeItem = NSMenuItem(title: "Stop Auto Type", action: #selector(stopAutoType), keyEquivalent: "")
 
     init(appState: AppState) {
         self.appState = appState
@@ -30,6 +34,11 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         fullScreenItem.keyEquivalentModifierMask = appState.preferences.fullScreenCaptureShortcut.modifiers
         menu.addItem(fullScreenItem)
 
+        menu.addItem(.separator())
+        menu.addItem(autoTypeStatusItem)
+        menu.addItem(autoTypeShortcutItem)
+        menu.addItem(autoTypeSettingsItem)
+        menu.addItem(stopAutoTypeItem)
         menu.addItem(.separator())
         menu.addItem(launchAtLoginItem)
         menu.addItem(startInMinimalItem)
@@ -59,11 +68,14 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         button.image = baseImage
         let clipboardIndicator = appState.preferences.clipboardMode == .ocrText ? "T" : "I"
         let aiIndicator = appState.preferences.aiAnswerModeEnabled ? " AI" : ""
-        button.title = " \(clipboardIndicator)\(aiIndicator)"
+        let autoTypeIndicator = appState.autoTypeController.isActive ? " AT" : ""
+        button.title = " \(clipboardIndicator)\(aiIndicator)\(autoTypeIndicator)"
         button.imagePosition = .imageLeading
 
         var tooltip = "Pictora"
-        if appState.preferences.aiAnswerModeEnabled {
+        if appState.autoTypeController.isActive {
+            tooltip += " — Auto Type \(appState.autoTypeController.statusText)"
+        } else if appState.preferences.aiAnswerModeEnabled {
             tooltip += " — AI Answer Mode"
         } else if appState.preferences.clipboardMode == .ocrText {
             tooltip += " — OCR Text"
@@ -85,6 +97,9 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             : "AI Answer Mode: Off"
         aiAnswerModeItem.state = appState.preferences.aiAnswerModeEnabled ? .on : .off
         aiAnswerModeItem.isEnabled = appState.preferences.isAIAnswerModeAvailable || appState.preferences.aiAnswerModeEnabled
+        autoTypeStatusItem.title = "Auto Type: \(appState.autoTypeController.statusText)"
+        autoTypeShortcutItem.title = "Shortcut: \(appState.preferences.autoTypeShortcut.displayString)"
+        stopAutoTypeItem.isHidden = !appState.autoTypeController.isActive
         updateStatusItemAppearance()
     }
 
@@ -124,6 +139,11 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         updateToggleStates()
     }
 
+    @objc private func stopAutoType() {
+        appState.stopAutoType()
+        updateToggleStates()
+    }
+
     @objc private func showHistory() {
         DispatchQueue.main.async { [appState] in
             if appState.isReadyForNormalUsage {
@@ -137,6 +157,12 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     @objc private func showSettings() {
         DispatchQueue.main.async { [appState] in
             appState.showSettingsWindow()
+        }
+    }
+
+    @objc private func showAutoTypeSettings() {
+        DispatchQueue.main.async { [appState] in
+            appState.showSettingsWindow(selectedTab: .autoType)
         }
     }
 

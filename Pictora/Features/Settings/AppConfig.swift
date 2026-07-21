@@ -16,7 +16,7 @@ struct AppConfig: Codable {
         .appendingPathComponent("rclone.conf")
         .path
 
-    var version: Int = 2
+    var version: Int = 3
     var clipboardMode: CaptureClipboardMode = .ocrText
     var launchAtLoginEnabled: Bool = false
     var startInMinimalModeWhenLaunchingAtLogin: Bool = false
@@ -37,6 +37,9 @@ struct AppConfig: Codable {
     var aiAnswerConnectionTestPassed: Bool = false
     var aiAnswerModeEnabled: Bool = false
     var aiAnswerShortcut: KeyboardShortcut = .toggleAIAnswerMode
+    var autoTypeCPM: Int = AutoTypeConfiguration.defaultCPM
+    var autoTypeDelay: TimeInterval = AutoTypeConfiguration.defaultDelay
+    var autoTypeShortcut: KeyboardShortcut = .toggleAutoType
     var completedOnboarding: Bool = false
 
     enum CodingKeys: String, CodingKey {
@@ -61,6 +64,9 @@ struct AppConfig: Codable {
         case aiAnswerConnectionTestPassed
         case aiAnswerModeEnabled
         case aiAnswerShortcut
+        case autoTypeCPM
+        case autoTypeDelay
+        case autoTypeShortcut
         case completedOnboarding
 
         case extractModeEnabled
@@ -70,7 +76,7 @@ struct AppConfig: Codable {
     init() {}
 
     init(
-        version: Int = 2,
+        version: Int = 3,
         clipboardMode: CaptureClipboardMode = .ocrText,
         launchAtLoginEnabled: Bool = false,
         startInMinimalModeWhenLaunchingAtLogin: Bool = false,
@@ -91,6 +97,9 @@ struct AppConfig: Codable {
         aiAnswerConnectionTestPassed: Bool = false,
         aiAnswerModeEnabled: Bool = false,
         aiAnswerShortcut: KeyboardShortcut = .toggleAIAnswerMode,
+        autoTypeCPM: Int = AutoTypeConfiguration.defaultCPM,
+        autoTypeDelay: TimeInterval = AutoTypeConfiguration.defaultDelay,
+        autoTypeShortcut: KeyboardShortcut = .toggleAutoType,
         completedOnboarding: Bool = false
     ) {
         self.version = version
@@ -114,12 +123,15 @@ struct AppConfig: Codable {
         self.aiAnswerConnectionTestPassed = aiAnswerConnectionTestPassed
         self.aiAnswerModeEnabled = aiAnswerModeEnabled
         self.aiAnswerShortcut = aiAnswerShortcut
+        self.autoTypeCPM = autoTypeCPM
+        self.autoTypeDelay = autoTypeDelay
+        self.autoTypeShortcut = autoTypeShortcut
         self.completedOnboarding = completedOnboarding
     }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        version = try container.decodeIfPresent(Int.self, forKey: .version) ?? 2
+        version = max(try container.decodeIfPresent(Int.self, forKey: .version) ?? 2, 3)
         launchAtLoginEnabled = try container.decodeIfPresent(Bool.self, forKey: .launchAtLoginEnabled) ?? false
         startInMinimalModeWhenLaunchingAtLogin = try container.decodeIfPresent(Bool.self, forKey: .startInMinimalModeWhenLaunchingAtLogin) ?? false
         localSaveDirectory = try container.decodeIfPresent(String.self, forKey: .localSaveDirectory) ?? ""
@@ -142,6 +154,11 @@ struct AppConfig: Codable {
         aiAnswerConnectionTestPassed = try container.decodeIfPresent(Bool.self, forKey: .aiAnswerConnectionTestPassed) ?? false
         aiAnswerModeEnabled = try container.decodeIfPresent(Bool.self, forKey: .aiAnswerModeEnabled) ?? false
         aiAnswerShortcut = try container.decodeIfPresent(KeyboardShortcut.self, forKey: .aiAnswerShortcut) ?? .toggleAIAnswerMode
+        let decodedCPM = try container.decodeIfPresent(Int.self, forKey: .autoTypeCPM) ?? AutoTypeConfiguration.defaultCPM
+        autoTypeCPM = min(max(decodedCPM, AutoTypeConfiguration.cpmRange.lowerBound), AutoTypeConfiguration.cpmRange.upperBound)
+        let decodedDelay = try container.decodeIfPresent(TimeInterval.self, forKey: .autoTypeDelay) ?? AutoTypeConfiguration.defaultDelay
+        autoTypeDelay = min(max(decodedDelay, AutoTypeConfiguration.delayRange.lowerBound), AutoTypeConfiguration.delayRange.upperBound)
+        autoTypeShortcut = try container.decodeIfPresent(KeyboardShortcut.self, forKey: .autoTypeShortcut) ?? .toggleAutoType
 
         if let mode = try container.decodeIfPresent(CaptureClipboardMode.self, forKey: .clipboardMode) {
             clipboardMode = mode
@@ -174,6 +191,9 @@ struct AppConfig: Codable {
         try container.encode(aiAnswerConnectionTestPassed, forKey: .aiAnswerConnectionTestPassed)
         try container.encode(aiAnswerModeEnabled, forKey: .aiAnswerModeEnabled)
         try container.encode(aiAnswerShortcut, forKey: .aiAnswerShortcut)
+        try container.encode(autoTypeCPM, forKey: .autoTypeCPM)
+        try container.encode(autoTypeDelay, forKey: .autoTypeDelay)
+        try container.encode(autoTypeShortcut, forKey: .autoTypeShortcut)
         try container.encode(completedOnboarding, forKey: .completedOnboarding)
     }
 }

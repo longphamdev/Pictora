@@ -2,10 +2,31 @@ import AppKit
 import Carbon
 import Foundation
 
+enum GlobalHotKeyRegistrationError: LocalizedError, Equatable {
+    case duplicate(KeyboardShortcut)
+    case registrationFailed(id: UInt32, status: OSStatus)
+    indirect case rollbackFailed(
+        original: GlobalHotKeyRegistrationError,
+        rollback: GlobalHotKeyRegistrationError
+    )
+
+    var errorDescription: String? {
+        switch self {
+        case .duplicate(let shortcut):
+            return "The shortcut \(shortcut.displayString) is already assigned."
+        case .registrationFailed(_, let status):
+            return "macOS could not register the shortcut (Carbon error \(status))."
+        case .rollbackFailed(let original, let rollback):
+            return "Shortcut registration failed (\(original.localizedDescription)), and the previous shortcuts could not be restored (\(rollback.localizedDescription))."
+        }
+    }
+}
+
 @MainActor
 final class GlobalHotKeyManager {
     private let signature = OSType(0x50494354)
     private var hotKeyRefs: [UInt32: EventHotKeyRef] = [:]
+    private var registeredShortcuts: [UInt32: KeyboardShortcut] = [:]
     private var eventHandler: EventHandlerRef?
     private let onTrigger: @MainActor (UInt32) -> Void
 
@@ -14,13 +35,43 @@ final class GlobalHotKeyManager {
         installHandlerIfNeeded()
     }
 
-    func updateShortcuts(_ shortcuts: [UInt32: KeyboardShortcut]) {
+    static func validateNoDuplicateShortcuts(_ shortcuts: [UInt32: KeyboardShortcut]) throws {
+        if let duplicate = Dictionary(grouping: shortcuts.values, by: { $0 }).first(where: { $0.value.count > 1 })?.key {
+            throw GlobalHotKeyRegistrationError.duplicate(duplicate)
+        }
+    }
+
+    func updateShortcuts(_ shortcuts: [UInt32: KeyboardShortcut]) throws {
+        try Self.validateNoDuplicateShortcuts(shortcuts)
+
+        let previousShortcuts = registeredShortcuts
         unregisterAllHotKeys()
 
-        for (id, shortcut) in shortcuts {
-            var hotKeyID = EventHotKeyID(signature: signature, id: id)
+        do {
+            try register(shortcuts)
+            registeredShortcuts = shortcuts
+        } catch let registrationError as GlobalHotKeyRegistrationError {
+            unregisterAllHotKeys()
+            do {
+                try register(previousShortcuts)
+                registeredShortcuts = previousShortcuts
+            } catch let rollbackError as GlobalHotKeyRegistrationError {
+                unregisterAllHotKeys()
+                registeredShortcuts.removeAll()
+                throw GlobalHotKeyRegistrationError.rollbackFailed(
+                    original: registrationError,
+                    rollback: rollbackError
+                )
+            }
+            throw registrationError
+        }
+    }
+
+    private func register(_ shortcuts: [UInt32: KeyboardShortcut]) throws {
+        for (id, shortcut) in shortcuts.sorted(by: { $0.key < $1.key }) {
+            let hotKeyID = EventHotKeyID(signature: signature, id: id)
             var hotKeyRef: EventHotKeyRef?
-            RegisterEventHotKey(
+            let status = RegisterEventHotKey(
                 UInt32(shortcut.keyCode),
                 shortcut.carbonModifiers,
                 hotKeyID,
@@ -28,9 +79,10 @@ final class GlobalHotKeyManager {
                 0,
                 &hotKeyRef
             )
-            if let hotKeyRef {
-                hotKeyRefs[id] = hotKeyRef
+            guard status == noErr, let hotKeyRef else {
+                throw GlobalHotKeyRegistrationError.registrationFailed(id: id, status: status)
             }
+            hotKeyRefs[id] = hotKeyRef
         }
     }
 

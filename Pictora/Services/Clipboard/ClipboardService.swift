@@ -1,6 +1,14 @@
 import AppKit
 
 final class ClipboardService {
+    func readPlainText() -> String? {
+        NSPasteboard.general.string(forType: .string)
+    }
+
+    func clear() {
+        NSPasteboard.general.clearContents()
+    }
+
     func copy(text: String) {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()

@@ -51,7 +51,29 @@
 		ANNO0001000000000000000D /* AnnotationTextEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = ANNO0002000000000000000D /* AnnotationTextEditor.swift */; };
 		ANNO0001000000000000000E /* AnnotationTextLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = ANNO0002000000000000000E /* AnnotationTextLayout.swift */; };
 		ANNO0001000000000000000F /* AnnotationPerformance.swift in Sources */ = {isa = PBXBuildFile; fileRef = ANNO0002000000000000000F /* AnnotationPerformance.swift */; };
+		AUTO00010000000000000001 /* AutoTypeModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = AUTO00020000000000000001 /* AutoTypeModels.swift */; };
+		AUTO00010000000000000002 /* TypingEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = AUTO00020000000000000002 /* TypingEngine.swift */; };
+		AUTO00010000000000000003 /* TextInjector.swift in Sources */ = {isa = PBXBuildFile; fileRef = AUTO00020000000000000003 /* TextInjector.swift */; };
+		AUTO00010000000000000004 /* TypingSoundPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = AUTO00020000000000000004 /* TypingSoundPlayer.swift */; };
+		AUTO00010000000000000005 /* AutoTypeController.swift in Sources */ = {isa = PBXBuildFile; fileRef = AUTO00020000000000000005 /* AutoTypeController.swift */; };
+		AUTO00010000000000000006 /* AccessibilityPermissionService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AUTO00020000000000000006 /* AccessibilityPermissionService.swift */; };
+		AUTO00010000000000000007 /* AutoTypeSettingsPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = AUTO00020000000000000007 /* AutoTypeSettingsPane.swift */; };
+		TEST00010000000000000001 /* TypingEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST00020000000000000001 /* TypingEngineTests.swift */; };
+		TEST00010000000000000002 /* CGEventTextInjectorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST00020000000000000002 /* CGEventTextInjectorTests.swift */; };
+		TEST00010000000000000003 /* AutoTypeControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST00020000000000000003 /* AutoTypeControllerTests.swift */; };
+		TEST00010000000000000004 /* AppConfigTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST00020000000000000004 /* AppConfigTests.swift */; };
+		TEST00010000000000000005 /* GlobalHotKeyManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST00020000000000000005 /* GlobalHotKeyManagerTests.swift */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		TEST00030000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 67C4FC93F6EAB83D61FB4FA6 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 33C5DB1B01185636D2D1521B;
+			remoteInfo = Pictora;
+		};
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		003E383AF0273E1B067D5A99 /* ShortcutRecorderView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ShortcutRecorderView.swift; path = Pictora/Features/Settings/ShortcutRecorderView.swift; sourceTree = "<group>"; };
@@ -99,9 +121,29 @@
 		ANNO0002000000000000000D /* AnnotationTextEditor.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AnnotationTextEditor.swift; path = Pictora/Features/Annotation/AnnotationTextEditor.swift; sourceTree = "<group>"; };
 		ANNO0002000000000000000E /* AnnotationTextLayout.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AnnotationTextLayout.swift; path = Pictora/Services/Annotation/AnnotationTextLayout.swift; sourceTree = "<group>"; };
 		ANNO0002000000000000000F /* AnnotationPerformance.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AnnotationPerformance.swift; path = Pictora/Services/Annotation/AnnotationPerformance.swift; sourceTree = "<group>"; };
+		AUTO00020000000000000001 /* AutoTypeModels.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AutoTypeModels.swift; path = Pictora/Features/AutoType/AutoTypeModels.swift; sourceTree = "<group>"; };
+		AUTO00020000000000000002 /* TypingEngine.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TypingEngine.swift; path = Pictora/Features/AutoType/TypingEngine.swift; sourceTree = "<group>"; };
+		AUTO00020000000000000003 /* TextInjector.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TextInjector.swift; path = Pictora/Features/AutoType/TextInjector.swift; sourceTree = "<group>"; };
+		AUTO00020000000000000004 /* TypingSoundPlayer.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TypingSoundPlayer.swift; path = Pictora/Features/AutoType/TypingSoundPlayer.swift; sourceTree = "<group>"; };
+		AUTO00020000000000000005 /* AutoTypeController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AutoTypeController.swift; path = Pictora/Features/AutoType/AutoTypeController.swift; sourceTree = "<group>"; };
+		AUTO00020000000000000006 /* AccessibilityPermissionService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AccessibilityPermissionService.swift; path = Pictora/Services/Permissions/AccessibilityPermissionService.swift; sourceTree = "<group>"; };
+		AUTO00020000000000000007 /* AutoTypeSettingsPane.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AutoTypeSettingsPane.swift; path = Pictora/Features/Settings/AutoTypeSettingsPane.swift; sourceTree = "<group>"; };
+		TEST00020000000000000000 /* PictoraTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PictoraTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		TEST00020000000000000001 /* TypingEngineTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TypingEngineTests.swift; path = PictoraTests/TypingEngineTests.swift; sourceTree = "<group>"; };
+		TEST00020000000000000002 /* CGEventTextInjectorTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CGEventTextInjectorTests.swift; path = PictoraTests/CGEventTextInjectorTests.swift; sourceTree = "<group>"; };
+		TEST00020000000000000003 /* AutoTypeControllerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AutoTypeControllerTests.swift; path = PictoraTests/AutoTypeControllerTests.swift; sourceTree = "<group>"; };
+		TEST00020000000000000004 /* AppConfigTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppConfigTests.swift; path = PictoraTests/AppConfigTests.swift; sourceTree = "<group>"; };
+		TEST00020000000000000005 /* GlobalHotKeyManagerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = GlobalHotKeyManagerTests.swift; path = PictoraTests/GlobalHotKeyManagerTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		TEST00040000000000000002 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		C221553C1CDA20CAF729561A /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -117,6 +159,7 @@
 			isa = PBXGroup;
 			children = (
 				51D2C8296B703CBD9667FC75 /* Pictora.app */,
+				TEST00020000000000000000 /* PictoraTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -135,6 +178,7 @@
 				06D8FCC330518A24224D3D6F /* Products */,
 				DE569D9AEDA634A99E8C50F4 /* Frameworks */,
 				D0C34C775DBF01EBFE471CD9 /* Pictora */,
+				TEST00050000000000000001 /* PictoraTests */,
 			);
 			sourceTree = "<group>";
 		};
@@ -184,8 +228,27 @@
 				ANNO0002000000000000000D /* AnnotationTextEditor.swift */,
 				ANNO0002000000000000000E /* AnnotationTextLayout.swift */,
 				ANNO0002000000000000000F /* AnnotationPerformance.swift */,
+				AUTO00020000000000000001 /* AutoTypeModels.swift */,
+				AUTO00020000000000000002 /* TypingEngine.swift */,
+				AUTO00020000000000000003 /* TextInjector.swift */,
+				AUTO00020000000000000004 /* TypingSoundPlayer.swift */,
+				AUTO00020000000000000005 /* AutoTypeController.swift */,
+				AUTO00020000000000000006 /* AccessibilityPermissionService.swift */,
+				AUTO00020000000000000007 /* AutoTypeSettingsPane.swift */,
 			);
 			name = Pictora;
+			sourceTree = SOURCE_ROOT;
+		};
+		TEST00050000000000000001 /* PictoraTests */ = {
+			isa = PBXGroup;
+			children = (
+				TEST00020000000000000001 /* TypingEngineTests.swift */,
+				TEST00020000000000000002 /* CGEventTextInjectorTests.swift */,
+				TEST00020000000000000003 /* AutoTypeControllerTests.swift */,
+				TEST00020000000000000004 /* AppConfigTests.swift */,
+				TEST00020000000000000005 /* GlobalHotKeyManagerTests.swift */,
+			);
+			name = PictoraTests;
 			sourceTree = SOURCE_ROOT;
 		};
 		DE569D9AEDA634A99E8C50F4 /* Frameworks */ = {
@@ -199,6 +262,24 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		TEST00060000000000000001 /* PictoraTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = TEST000A000000000000000001 /* Build configuration list for PBXNativeTarget "PictoraTests" */;
+			buildPhases = (
+				TEST00040000000000000001 /* Sources */,
+				TEST00040000000000000002 /* Frameworks */,
+				TEST00040000000000000003 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				TEST00070000000000000001 /* PBXTargetDependency */,
+			);
+			name = PictoraTests;
+			productName = PictoraTests;
+			productReference = TEST00020000000000000000 /* PictoraTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 		33C5DB1B01185636D2D1521B /* Pictora */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = CF53D157FAB2528752E0C9A4 /* Build configuration list for PBXNativeTarget "Pictora" */;
@@ -226,6 +307,12 @@
 			attributes = {
 				LastSwiftUpdateCheck = 2600;
 				LastUpgradeCheck = 2600;
+				TargetAttributes = {
+					TEST00060000000000000001 = {
+						CreatedOnToolsVersion = 26.0;
+						TestTargetID = 33C5DB1B01185636D2D1521B;
+					};
+				};
 			};
 			buildConfigurationList = 61C6AF0AE7148082021383EF /* Build configuration list for PBXProject "Pictora" */;
 			compatibilityVersion = "Xcode 3.2";
@@ -241,11 +328,19 @@
 			projectRoot = "";
 			targets = (
 				33C5DB1B01185636D2D1521B /* Pictora */,
+				TEST00060000000000000001 /* PictoraTests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		TEST00040000000000000003 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		FDBEB8A955E35E8DBBEDEFFF /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -303,6 +398,18 @@
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		TEST00040000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				TEST00010000000000000001 /* TypingEngineTests.swift in Sources */,
+				TEST00010000000000000002 /* CGEventTextInjectorTests.swift in Sources */,
+				TEST00010000000000000003 /* AutoTypeControllerTests.swift in Sources */,
+				TEST00010000000000000004 /* AppConfigTests.swift in Sources */,
+				TEST00010000000000000005 /* GlobalHotKeyManagerTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		D3FE98E137660FD1EAD828FC /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -349,12 +456,67 @@
 				ANNO0001000000000000000D /* AnnotationTextEditor.swift in Sources */,
 				ANNO0001000000000000000E /* AnnotationTextLayout.swift in Sources */,
 				ANNO0001000000000000000F /* AnnotationPerformance.swift in Sources */,
+				AUTO00010000000000000001 /* AutoTypeModels.swift in Sources */,
+				AUTO00010000000000000002 /* TypingEngine.swift in Sources */,
+				AUTO00010000000000000003 /* TextInjector.swift in Sources */,
+				AUTO00010000000000000004 /* TypingSoundPlayer.swift in Sources */,
+				AUTO00010000000000000005 /* AutoTypeController.swift in Sources */,
+				AUTO00010000000000000006 /* AccessibilityPermissionService.swift in Sources */,
+				AUTO00010000000000000007 /* AutoTypeSettingsPane.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		TEST00070000000000000001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 33C5DB1B01185636D2D1521B /* Pictora */;
+			targetProxy = TEST00030000000000000001 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin XCBuildConfiguration section */
+		TEST00080000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 9PW563T4J5;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.longphamdev.PictoraTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Pictora.app/Contents/MacOS/Pictora";
+			};
+			name = Debug;
+		};
+		TEST00080000000000000002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 9PW563T4J5;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.longphamdev.PictoraTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Pictora.app/Contents/MacOS/Pictora";
+			};
+			name = Release;
+		};
 		8E000680785E22E4ECE7D42F /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -531,6 +693,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		TEST000A000000000000000001 /* Build configuration list for PBXNativeTarget "PictoraTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				TEST00080000000000000001 /* Debug */,
+				TEST00080000000000000002 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		61C6AF0AE7148082021383EF /* Build configuration list for PBXProject "Pictora" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

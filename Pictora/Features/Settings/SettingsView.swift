@@ -3,9 +3,11 @@ import SwiftUI
 
 struct SettingsView: View {
     @ObservedObject var preferences: AppPreferences
+    @ObservedObject var autoTypeController: AutoTypeController
     let historyStore: CaptureHistoryStore
     let annotationCoordinator: AnnotationCoordinator
-    let onShortcutChange: () -> Void
+    @ObservedObject var shortcutRegistrationState: ShortcutRegistrationState
+    let onShortcutChange: (ShortcutAction, KeyboardShortcut) -> Bool
     let onLaunchAtLoginChange: (Bool) -> Void
     let onAIConnectionTest: () async -> String?
     let onAIEnabledChange: (Bool) -> Void
@@ -16,13 +18,41 @@ struct SettingsView: View {
     @State private var aiTestSucceeded = false
     @State private var isTestingAIConnection = false
     @State private var previousAIEnabled = false
-    @State private var selectedTab: SettingsTab = .general
+    @State private var selectedTab: SettingsTab
     @State private var availableModels: [String] = []
     @State private var isFetchingModels = false
     @State private var modelsError: String?
 
     private let rcloneValidator = RcloneConfigValidator()
     private let notificationService = UserNotificationService()
+
+    init(
+        preferences: AppPreferences,
+        autoTypeController: AutoTypeController,
+        historyStore: CaptureHistoryStore,
+        annotationCoordinator: AnnotationCoordinator,
+        selectedTab: SettingsTab = .general,
+        shortcutRegistrationState: ShortcutRegistrationState,
+        onShortcutChange: @escaping (ShortcutAction, KeyboardShortcut) -> Bool,
+        onLaunchAtLoginChange: @escaping (Bool) -> Void,
+        onAIConnectionTest: @escaping () async -> String?,
+        onAIEnabledChange: @escaping (Bool) -> Void,
+        onFetchModels: @escaping () async -> [String],
+        onOpenAnnotation: @escaping () -> Void
+    ) {
+        self.preferences = preferences
+        self.autoTypeController = autoTypeController
+        self.historyStore = historyStore
+        self.annotationCoordinator = annotationCoordinator
+        self.shortcutRegistrationState = shortcutRegistrationState
+        self.onShortcutChange = onShortcutChange
+        self.onLaunchAtLoginChange = onLaunchAtLoginChange
+        self.onAIConnectionTest = onAIConnectionTest
+        self.onAIEnabledChange = onAIEnabledChange
+        self.onFetchModels = onFetchModels
+        self.onOpenAnnotation = onOpenAnnotation
+        _selectedTab = State(initialValue: selectedTab)
+    }
 
     private var isRcloneAvailable: Bool {
         rcloneValidator.isExecutableAvailable(at: preferences.rcloneExecutablePath)
@@ -75,6 +105,17 @@ struct SettingsView: View {
             aiPane
                 .tabItem { Label("AI", systemImage: "sparkles") }
                 .tag(SettingsTab.ai)
+
+            AutoTypeSettingsPane(
+                preferences: preferences,
+                controller: autoTypeController,
+                registrationState: shortcutRegistrationState,
+                onShortcutChange: { shortcut in
+                    onShortcutChange(.toggleAutoType, shortcut)
+                }
+            )
+                .tabItem { Label("Auto Type", systemImage: "keyboard") }
+                .tag(SettingsTab.autoType)
 
             storagePane
                 .tabItem { Label("Storage", systemImage: "externaldrive") }
@@ -160,10 +201,15 @@ struct SettingsView: View {
             }
 
             Section {
-                shortcutRow("Capture region (OCR)", shortcut: $preferences.regionCaptureShortcut)
-                shortcutRow("Capture full screen (OCR)", shortcut: $preferences.fullScreenCaptureShortcut)
-                shortcutRow("Toggle clipboard mode", shortcut: $preferences.toggleClipboardModeShortcut)
-                shortcutRow("Toggle AI answer mode", shortcut: $preferences.aiAnswerShortcut)
+                shortcutRow("Capture region (OCR)", action: .captureRegion, shortcut: $preferences.regionCaptureShortcut)
+                shortcutRow("Capture full screen (OCR)", action: .captureFullScreen, shortcut: $preferences.fullScreenCaptureShortcut)
+                shortcutRow("Toggle clipboard mode", action: .toggleClipboardMode, shortcut: $preferences.toggleClipboardModeShortcut)
+                shortcutRow("Toggle AI answer mode", action: .toggleAIAnswerMode, shortcut: $preferences.aiAnswerShortcut)
+                if let registrationError = shortcutRegistrationState.error {
+                    Text(registrationError)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
             } header: {
                 Label("Shortcuts", systemImage: "keyboard")
             } footer: {
@@ -343,26 +389,34 @@ struct SettingsView: View {
         )
     }
 
-    private func shortcutRow(_ title: String, shortcut: Binding<KeyboardShortcut>) -> some View {
+    private func shortcutRow(
+        _ title: String,
+        action: ShortcutAction,
+        shortcut: Binding<KeyboardShortcut>
+    ) -> some View {
         LabeledContent(title) {
             ShortcutRecorderView(
                 shortcut: shortcut,
-                onShortcutChange: onShortcutChange
+                minimumModifierCount: action.minimumModifierCount,
+                onShortcutChange: { newShortcut in
+                    onShortcutChange(action, newShortcut)
+                }
             )
             .frame(width: 170)
         }
     }
 }
 
-private enum SettingsTab: Hashable {
+enum SettingsTab: Hashable {
     case general
     case capture
     case ai
+    case autoType
     case storage
     case annotation
 }
 
-private struct SettingsStatusRow: View {
+struct SettingsStatusRow: View {
     let systemImage: String
     let title: String
     let message: String

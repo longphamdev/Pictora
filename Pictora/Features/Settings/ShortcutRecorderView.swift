@@ -3,25 +3,30 @@ import SwiftUI
 
 struct ShortcutRecorderView: NSViewRepresentable {
     @Binding var shortcut: KeyboardShortcut
-    let onShortcutChange: () -> Void
+    var minimumModifierCount = 2
+    let onShortcutChange: (KeyboardShortcut) -> Bool
 
     func makeNSView(context: Context) -> ShortcutRecorderButton {
         let button = ShortcutRecorderButton()
+        button.minimumModifierCount = minimumModifierCount
         button.onShortcutChange = { newShortcut in
+            guard onShortcutChange(newShortcut) else { return false }
             shortcut = newShortcut
-            onShortcutChange()
+            return true
         }
         button.shortcut = shortcut
         return button
     }
 
     func updateNSView(_ nsView: ShortcutRecorderButton, context: Context) {
+        nsView.minimumModifierCount = minimumModifierCount
         nsView.shortcut = shortcut
     }
 }
 
 final class ShortcutRecorderButton: NSButton {
-    var onShortcutChange: ((KeyboardShortcut) -> Void)?
+    var onShortcutChange: ((KeyboardShortcut) -> Bool)?
+    var minimumModifierCount = 2
     var shortcut: KeyboardShortcut = KeyboardShortcut.default {
         didSet {
             title = shortcut.displayString
@@ -73,14 +78,18 @@ final class ShortcutRecorderButton: NSButton {
             filteredModifiers.contains(.control)
         ].filter { $0 }.count
 
-        guard modifierCount >= 2 else {
+        guard modifierCount >= minimumModifierCount else {
             NSSound.beep()
             return
         }
 
         let newShortcut = KeyboardShortcut(keyCode: event.keyCode, modifierFlagsRawValue: filteredModifiers.rawValue)
+        guard onShortcutChange?(newShortcut) ?? true else {
+            NSSound.beep()
+            isRecording = false
+            return
+        }
         shortcut = newShortcut
         isRecording = false
-        onShortcutChange?(newShortcut)
     }
 }

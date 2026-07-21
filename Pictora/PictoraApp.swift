@@ -19,9 +19,11 @@ struct SettingsRootView: View {
         if let appState = appDelegate.appState {
             SettingsView(
                 preferences: appState.preferences,
+                autoTypeController: appState.autoTypeController,
                 historyStore: appState.historyStore,
                 annotationCoordinator: appState.annotationCoordinator,
-                onShortcutChange: { appState.updateKeyboardShortcut() },
+                shortcutRegistrationState: appState.shortcutRegistrationState,
+                onShortcutChange: { appState.updateKeyboardShortcut($0, to: $1) },
                 onLaunchAtLoginChange: { appState.updateLaunchAtLogin($0) },
                 onAIConnectionTest: { await appState.testAIAnswerConnection() },
                 onAIEnabledChange: { enabled in
@@ -57,6 +59,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else {
+            return
+        }
+
         let configStore = AppConfigStore()
         let preferences = AppPreferences(configStore: configStore)
         let historyStore = CaptureHistoryStore()
@@ -68,6 +74,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let notificationService = UserNotificationService()
         let aiAnswerService = AIAnswerService(imageProcessingService: ImageProcessingService())
         let aiAnswerOverlayController = AIAnswerOverlayController(clipboardService: clipboardService)
+        let autoTypeController = AutoTypeController(clipboardService: clipboardService)
         let captureService = ScreenCaptureService()
         let captureCoordinator = CaptureCoordinator(
             preferences: preferences,
@@ -94,6 +101,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             historyStore: historyStore,
             captureCoordinator: captureCoordinator,
             annotationCoordinator: annotationCoordinator,
+            autoTypeController: autoTypeController,
             aiAnswerService: aiAnswerService,
             aiAnswerOverlayController: aiAnswerOverlayController,
             launchedAtLogin: wasLaunchedAtLogin
@@ -101,5 +109,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         appState?.configure()
         NSApp.setActivationPolicy(.accessory)
         appState?.handleLaunch()
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        appState?.stopAutoType()
     }
 }

@@ -1,7 +1,25 @@
 import AppKit
 import AVFoundation
+import Combine
 import ServiceManagement
 import SwiftUI
+
+@MainActor
+final class ShortcutRegistrationState: ObservableObject {
+    @Published fileprivate(set) var error: String?
+}
+
+enum ShortcutAction: UInt32, CaseIterable {
+    case captureRegion = 1
+    case captureFullScreen = 2
+    case toggleClipboardMode = 3
+    case toggleAIAnswerMode = 4
+    case toggleAutoType = 5
+
+    var minimumModifierCount: Int {
+        self == .toggleAutoType ? 1 : 2
+    }
+}
 
 @MainActor
 final class AppState: ObservableObject {
@@ -9,6 +27,7 @@ final class AppState: ObservableObject {
     let historyStore: CaptureHistoryStore
     let captureCoordinator: CaptureCoordinator
     let annotationCoordinator: AnnotationCoordinator
+    let autoTypeController: AutoTypeController
     private let aiAnswerService: AIAnswerService
     private let aiAnswerOverlayController: AIAnswerOverlayController
 
@@ -21,20 +40,16 @@ final class AppState: ObservableObject {
     private var onboardingWindowController: NSWindowController?
     private var annotationEditorWindowController: NSWindowController?
     private var hotKeyManager: GlobalHotKeyManager?
+    private var cancellables: Set<AnyCancellable> = []
+    let shortcutRegistrationState = ShortcutRegistrationState()
     private let permissionService = ScreenRecordingPermissionService()
-
-    private enum HotKeyAction: UInt32 {
-        case captureRegion = 1
-        case captureFullScreen = 2
-        case toggleClipboardMode = 3
-        case toggleAIAnswerMode = 4
-    }
 
     init(
         preferences: AppPreferences,
         historyStore: CaptureHistoryStore,
         captureCoordinator: CaptureCoordinator,
         annotationCoordinator: AnnotationCoordinator,
+        autoTypeController: AutoTypeController,
         aiAnswerService: AIAnswerService,
         aiAnswerOverlayController: AIAnswerOverlayController,
         launchedAtLogin: Bool
@@ -43,6 +58,7 @@ final class AppState: ObservableObject {
         self.historyStore = historyStore
         self.captureCoordinator = captureCoordinator
         self.annotationCoordinator = annotationCoordinator
+        self.autoTypeController = autoTypeController
         self.aiAnswerService = aiAnswerService
         self.aiAnswerOverlayController = aiAnswerOverlayController
         self.launchedAtLogin = launchedAtLogin
@@ -51,18 +67,32 @@ final class AppState: ObservableObject {
     func configure() {
         preferences.launchAtLoginEnabled = isLaunchAtLoginEnabled
         menuBarController = MenuBarController(appState: self)
-        if isReadyForNormalUsage {
-            registerHotKeysIfNeeded()
-        }
+        observeAutoType()
+        registerHotKeysIfNeeded()
     }
 
     var isReadyForNormalUsage: Bool {
         permissionService.currentStatus() == .granted
     }
 
-    func updateKeyboardShortcut() {
-        if isReadyForNormalUsage {
-            registerHotKeysIfNeeded()
+    func updateKeyboardShortcut(_ action: ShortcutAction, to shortcut: KeyboardShortcut) -> Bool {
+        ensureHotKeyManager()
+        var shortcuts = configuredShortcuts()
+        shortcuts[action.rawValue] = shortcut
+
+        do {
+            try hotKeyManager?.updateShortcuts(shortcuts)
+            setKeyboardShortcut(shortcut, for: action)
+            shortcutRegistrationState.error = nil
+            return true
+        } catch {
+            shortcutRegistrationState.error = error.localizedDescription
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = "Shortcut was not changed"
+            alert.informativeText = error.localizedDescription
+            alert.runModal()
+            return false
         }
     }
 
@@ -100,6 +130,17 @@ final class AppState: ObservableObject {
         preferences.toggleClipboardMode()
         menuBarController?.refreshModeIndicator()
         NSSound.beep()
+    }
+
+    func toggleAutoType() {
+        autoTypeController.toggleTyping(
+            cpm: preferences.autoTypeCPM,
+            delay: preferences.autoTypeDelay
+        )
+    }
+
+    func stopAutoType() {
+        autoTypeController.stopTyping()
     }
 
     func toggleAIAnswerMode() {
@@ -243,79 +284,16 @@ final class AppState: ObservableObject {
         present(windowController: controller)
     }
 
-    func showSettingsWindow() {
+    func showSettingsWindow(selectedTab: SettingsTab = .general) {
         let controller: NSWindowController
+        let rootView = makeSettingsView(selectedTab: selectedTab)
 
         if let existing = settingsWindowController {
-            existing.window?.contentView = NSHostingView(
-                rootView: SettingsView(
-                    preferences: preferences,
-                    historyStore: historyStore,
-                    annotationCoordinator: annotationCoordinator,
-                    onShortcutChange: { [weak self] in self?.updateKeyboardShortcut() },
-                    onLaunchAtLoginChange: { [weak self] in self?.updateLaunchAtLogin($0) },
-                    onAIConnectionTest: { [weak self] in
-                        guard let self else { return "App state unavailable" }
-                        return await self.testAIAnswerConnection()
-                    },
-                    onAIEnabledChange: { [weak self] enabled in
-                        guard let self else { return }
-                        if enabled {
-                            self.aiAnswerOverlayController.show()
-                            self.aiAnswerOverlayController.setState(.idle)
-                        } else {
-                            self.aiAnswerOverlayController.hide()
-                        }
-                    },
-                    onFetchModels: { [weak self] in
-                        guard let self else { return [] }
-                        do {
-                            return try await self.fetchAvailableModels()
-                        } catch {
-                            return []
-                        }
-                    },
-                    onOpenAnnotation: { [weak self] in
-                        self?.showAnnotationEditor()
-                    }
-                )
-            )
+            existing.window?.contentView = NSHostingView(rootView: rootView)
             controller = existing
         } else {
-            let window = makeWindow(title: "Pictora Settings", width: 560, height: 560)
-            window.contentView = NSHostingView(
-                rootView: SettingsView(
-                    preferences: preferences,
-                    historyStore: historyStore,
-                    annotationCoordinator: annotationCoordinator,
-                    onShortcutChange: { [weak self] in self?.updateKeyboardShortcut() },
-                    onLaunchAtLoginChange: { [weak self] in self?.updateLaunchAtLogin($0) },
-                    onAIConnectionTest: { [weak self] in
-                        guard let self else { return "App state unavailable" }
-                        return await self.testAIAnswerConnection()
-                    },
-                    onAIEnabledChange: { [weak self] enabled in
-                        guard let self else { return }
-                        if enabled {
-                            self.aiAnswerOverlayController.show()
-                            self.aiAnswerOverlayController.setState(.idle)
-                        } else {
-                            self.aiAnswerOverlayController.hide()
-                        }
-                    },
-                    onFetchModels: { [weak self] in
-                        guard let self else { return [] }
-                        do {
-                            return try await self.fetchAvailableModels()
-                        } catch {
-                            return []
-                        }
-                    },
-                    onOpenAnnotation: { [weak self] in
-                        self?.showAnnotationEditor()
-                    }
-                )
-            )
+            let window = makeWindow(title: "Pictora Settings", width: 640, height: 560)
+            window.contentView = NSHostingView(rootView: rootView)
             let created = NSWindowController(window: window)
             settingsWindowController = created
             controller = created
@@ -324,30 +302,110 @@ final class AppState: ObservableObject {
         present(windowController: controller)
     }
 
-    private func registerHotKeysIfNeeded() {
-        if hotKeyManager == nil {
-            hotKeyManager = GlobalHotKeyManager { [weak self] id in
+    private func makeSettingsView(selectedTab: SettingsTab) -> SettingsView {
+        SettingsView(
+            preferences: preferences,
+            autoTypeController: autoTypeController,
+            historyStore: historyStore,
+            annotationCoordinator: annotationCoordinator,
+            selectedTab: selectedTab,
+            shortcutRegistrationState: shortcutRegistrationState,
+            onShortcutChange: { [weak self] action, shortcut in
+                self?.updateKeyboardShortcut(action, to: shortcut) ?? false
+            },
+            onLaunchAtLoginChange: { [weak self] in self?.updateLaunchAtLogin($0) },
+            onAIConnectionTest: { [weak self] in
+                guard let self else { return "App state unavailable" }
+                return await self.testAIAnswerConnection()
+            },
+            onAIEnabledChange: { [weak self] enabled in
                 guard let self else { return }
-                guard let action = HotKeyAction(rawValue: id) else { return }
-                switch action {
-                case .captureRegion:
-                    self.captureRegion()
-                case .captureFullScreen:
-                    self.captureFullScreen()
-                case .toggleClipboardMode:
-                    self.toggleClipboardMode()
-                case .toggleAIAnswerMode:
-                    self.toggleAIAnswerMode()
+                if enabled {
+                    self.aiAnswerOverlayController.show()
+                    self.aiAnswerOverlayController.setState(.idle)
+                } else {
+                    self.aiAnswerOverlayController.hide()
                 }
+            },
+            onFetchModels: { [weak self] in
+                guard let self else { return [] }
+                return (try? await self.fetchAvailableModels()) ?? []
+            },
+            onOpenAnnotation: { [weak self] in
+                self?.showAnnotationEditor()
+            }
+        )
+    }
+
+    @discardableResult
+    private func registerHotKeysIfNeeded() -> Bool {
+        ensureHotKeyManager()
+
+        do {
+            try hotKeyManager?.updateShortcuts(configuredShortcuts())
+            shortcutRegistrationState.error = nil
+            return true
+        } catch {
+            shortcutRegistrationState.error = error.localizedDescription
+            return false
+        }
+    }
+
+    private func ensureHotKeyManager() {
+        guard hotKeyManager == nil else { return }
+
+        hotKeyManager = GlobalHotKeyManager { [weak self] id in
+            guard let self, let action = ShortcutAction(rawValue: id) else { return }
+            switch action {
+            case .captureRegion:
+                self.captureRegion()
+            case .captureFullScreen:
+                self.captureFullScreen()
+            case .toggleClipboardMode:
+                self.toggleClipboardMode()
+            case .toggleAIAnswerMode:
+                self.toggleAIAnswerMode()
+            case .toggleAutoType:
+                self.toggleAutoType()
             }
         }
+    }
 
-        hotKeyManager?.updateShortcuts([
-            HotKeyAction.captureRegion.rawValue: preferences.regionCaptureShortcut,
-            HotKeyAction.captureFullScreen.rawValue: preferences.fullScreenCaptureShortcut,
-            HotKeyAction.toggleClipboardMode.rawValue: preferences.toggleClipboardModeShortcut,
-            HotKeyAction.toggleAIAnswerMode.rawValue: preferences.aiAnswerShortcut
-        ])
+    private func configuredShortcuts() -> [UInt32: KeyboardShortcut] {
+        var shortcuts = [
+            ShortcutAction.toggleAutoType.rawValue: preferences.autoTypeShortcut
+        ]
+        if isReadyForNormalUsage {
+            shortcuts[ShortcutAction.captureRegion.rawValue] = preferences.regionCaptureShortcut
+            shortcuts[ShortcutAction.captureFullScreen.rawValue] = preferences.fullScreenCaptureShortcut
+            shortcuts[ShortcutAction.toggleClipboardMode.rawValue] = preferences.toggleClipboardModeShortcut
+            shortcuts[ShortcutAction.toggleAIAnswerMode.rawValue] = preferences.aiAnswerShortcut
+        }
+        return shortcuts
+    }
+
+    private func setKeyboardShortcut(_ shortcut: KeyboardShortcut, for action: ShortcutAction) {
+        switch action {
+        case .captureRegion:
+            preferences.regionCaptureShortcut = shortcut
+        case .captureFullScreen:
+            preferences.fullScreenCaptureShortcut = shortcut
+        case .toggleClipboardMode:
+            preferences.toggleClipboardModeShortcut = shortcut
+        case .toggleAIAnswerMode:
+            preferences.aiAnswerShortcut = shortcut
+        case .toggleAutoType:
+            preferences.autoTypeShortcut = shortcut
+        }
+    }
+
+    private func observeAutoType() {
+        autoTypeController.objectWillChange
+            .receive(on: RunLoop.main)
+            .sink { [weak self] in
+                self?.menuBarController?.refreshModeIndicator()
+            }
+            .store(in: &cancellables)
     }
 
     private func makeWindow(title: String, width: CGFloat, height: CGFloat) -> NSWindow {

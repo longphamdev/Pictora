@@ -2,7 +2,7 @@ import AppKit
 import Carbon
 import Foundation
 
-struct KeyboardShortcut: Codable, Equatable {
+struct KeyboardShortcut: Codable, Equatable, Hashable {
     let keyCode: UInt16
     let modifierFlagsRawValue: UInt
 
@@ -26,6 +26,11 @@ struct KeyboardShortcut: Codable, Equatable {
     static let toggleAIAnswerMode = KeyboardShortcut(
         keyCode: UInt16(kVK_ANSI_Grave),
         modifierFlagsRawValue: NSEvent.ModifierFlags([.command, .shift]).rawValue
+    )
+
+    static let toggleAutoType = KeyboardShortcut(
+        keyCode: UInt16(kVK_ANSI_S),
+        modifierFlagsRawValue: NSEvent.ModifierFlags.control.rawValue
     )
 
     var modifiers: NSEvent.ModifierFlags {
