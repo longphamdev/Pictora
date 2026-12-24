@@ -12,8 +12,6 @@ final class CaptureCoordinator {
     let clipboardService: ClipboardService
     private let uploadService: RcloneUploadService
     private let notificationService: UserNotificationService
-    private let aiAnswerService: AIAnswerService
-    private let aiAnswerOverlayController: AIAnswerOverlayController
 
     init(
         preferences: AppPreferences,
@@ -23,9 +21,7 @@ final class CaptureCoordinator {
         ocrService: TextRecognitionService,
         clipboardService: ClipboardService,
         uploadService: RcloneUploadService,
-        notificationService: UserNotificationService,
-        aiAnswerService: AIAnswerService,
-        aiAnswerOverlayController: AIAnswerOverlayController
+        notificationService: UserNotificationService
     ) {
         self.preferences = preferences
         self.historyStore = historyStore
@@ -35,8 +31,6 @@ final class CaptureCoordinator {
         self.clipboardService = clipboardService
         self.uploadService = uploadService
         self.notificationService = notificationService
-        self.aiAnswerService = aiAnswerService
-        self.aiAnswerOverlayController = aiAnswerOverlayController
     }
 
     func capture(kind: CaptureKind) async {
@@ -67,64 +61,21 @@ final class CaptureCoordinator {
                 notificationService.notifyCaptureSaved(localPath: imageURL.path)
             }
 
-            if preferences.aiAnswerModeEnabled {
-                await MainActor.run {
-                    aiAnswerOverlayController.setState(.processing)
-                }
+            let extractedText = try await handleClipboardOutput(image: image, mode: originalClipboardMode)
+            let uploadOutcome = await handleUploadIfNeeded(fileURL: imageURL)
 
-                let extractedText = try await handleClipboardOutput(image: image, mode: originalClipboardMode)
-
-                do {
-                    let answer = try await aiAnswerService.answer(
-                        ocrText: extractedText ?? "",
-                        image: image,
-                        configuration: AIAnswerConfiguration(
-                            baseURL: preferences.aiAnswerBaseURL,
-                            model: preferences.aiAnswerModel,
-                            systemPrompt: preferences.aiAnswerSystemPrompt,
-                            apiKey: preferences.aiAnswerAPIKey
-                        )
+            await MainActor.run {
+                historyStore.add(
+                    CaptureRecord(
+                        imagePath: imageURL.path,
+                        thumbnailPath: thumbnailURL.path,
+                        extractedText: preferences.storeExtractedTextInHistory ? extractedText : nil,
+                        uploadedRemotePath: uploadOutcome.remotePath,
+                        uploadStatus: uploadOutcome.status,
+                        errorMessage: uploadOutcome.errorMessage,
+                        captureMode: originalClipboardMode
                     )
-                    await MainActor.run {
-                        aiAnswerOverlayController.setState(.answerReady(answer))
-                    }
-                } catch {
-                    await MainActor.run {
-                        aiAnswerOverlayController.setState(.error("Failed to get answer"))
-                    }
-                }
-
-                let uploadOutcome = await handleUploadIfNeeded(fileURL: imageURL)
-                await MainActor.run {
-                    historyStore.add(
-                        CaptureRecord(
-                            imagePath: imageURL.path,
-                            thumbnailPath: thumbnailURL.path,
-                            extractedText: preferences.storeExtractedTextInHistory ? extractedText : nil,
-                            uploadedRemotePath: uploadOutcome.remotePath,
-                            uploadStatus: uploadOutcome.status,
-                            errorMessage: uploadOutcome.errorMessage,
-                            captureMode: originalClipboardMode
-                        )
-                    )
-                }
-            } else {
-                let extractedText = try await handleClipboardOutput(image: image, mode: originalClipboardMode)
-                let uploadOutcome = await handleUploadIfNeeded(fileURL: imageURL)
-
-                await MainActor.run {
-                    historyStore.add(
-                        CaptureRecord(
-                            imagePath: imageURL.path,
-                            thumbnailPath: thumbnailURL.path,
-                            extractedText: preferences.storeExtractedTextInHistory ? extractedText : nil,
-                            uploadedRemotePath: uploadOutcome.remotePath,
-                            uploadStatus: uploadOutcome.status,
-                            errorMessage: uploadOutcome.errorMessage,
-                            captureMode: originalClipboardMode
-                        )
-                    )
-                }
+                )
             }
         } catch {
             await MainActor.run {

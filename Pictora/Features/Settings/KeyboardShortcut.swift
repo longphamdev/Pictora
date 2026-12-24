@@ -23,11 +23,6 @@ struct KeyboardShortcut: Codable, Equatable, Hashable {
         modifierFlagsRawValue: NSEvent.ModifierFlags([.command, .shift]).rawValue
     )
 
-    static let toggleAIAnswerMode = KeyboardShortcut(
-        keyCode: UInt16(kVK_ANSI_Grave),
-        modifierFlagsRawValue: NSEvent.ModifierFlags([.command, .shift]).rawValue
-    )
-
     static let toggleAutoType = KeyboardShortcut(
         keyCode: UInt16(kVK_ANSI_S),
         modifierFlagsRawValue: NSEvent.ModifierFlags.control.rawValue

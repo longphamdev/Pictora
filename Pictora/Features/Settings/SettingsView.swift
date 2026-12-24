@@ -9,19 +9,9 @@ struct SettingsView: View {
     @ObservedObject var shortcutRegistrationState: ShortcutRegistrationState
     let onShortcutChange: (ShortcutAction, KeyboardShortcut) -> Bool
     let onLaunchAtLoginChange: (Bool) -> Void
-    let onAIConnectionTest: () async -> String?
-    let onAIEnabledChange: (Bool) -> Void
-    let onFetchModels: () async -> [String]
     let onOpenAnnotation: () -> Void
 
-    @State private var aiTestMessage: String?
-    @State private var aiTestSucceeded = false
-    @State private var isTestingAIConnection = false
-    @State private var previousAIEnabled = false
     @State private var selectedTab: SettingsTab
-    @State private var availableModels: [String] = []
-    @State private var isFetchingModels = false
-    @State private var modelsError: String?
 
     private let rcloneValidator = RcloneConfigValidator()
     private let notificationService = UserNotificationService()
@@ -35,9 +25,6 @@ struct SettingsView: View {
         shortcutRegistrationState: ShortcutRegistrationState,
         onShortcutChange: @escaping (ShortcutAction, KeyboardShortcut) -> Bool,
         onLaunchAtLoginChange: @escaping (Bool) -> Void,
-        onAIConnectionTest: @escaping () async -> String?,
-        onAIEnabledChange: @escaping (Bool) -> Void,
-        onFetchModels: @escaping () async -> [String],
         onOpenAnnotation: @escaping () -> Void
     ) {
         self.preferences = preferences
@@ -47,9 +34,6 @@ struct SettingsView: View {
         self.shortcutRegistrationState = shortcutRegistrationState
         self.onShortcutChange = onShortcutChange
         self.onLaunchAtLoginChange = onLaunchAtLoginChange
-        self.onAIConnectionTest = onAIConnectionTest
-        self.onAIEnabledChange = onAIEnabledChange
-        self.onFetchModels = onFetchModels
         self.onOpenAnnotation = onOpenAnnotation
         _selectedTab = State(initialValue: selectedTab)
     }
@@ -102,10 +86,6 @@ struct SettingsView: View {
                 .tabItem { Label("Capture", systemImage: "camera.viewfinder") }
                 .tag(SettingsTab.capture)
 
-            aiPane
-                .tabItem { Label("AI", systemImage: "sparkles") }
-                .tag(SettingsTab.ai)
-
             AutoTypeSettingsPane(
                 preferences: preferences,
                 controller: autoTypeController,
@@ -128,20 +108,8 @@ struct SettingsView: View {
         .padding(20)
         .frame(width: 640)
         .frame(minHeight: 520)
-        .onAppear {
-            previousAIEnabled = preferences.aiAnswerModeEnabled
-        }
         .onChange(of: preferences.launchAtLoginEnabled) { _, newValue in
             onLaunchAtLoginChange(newValue)
-        }
-        .onChange(of: preferences.aiAnswerModeEnabled) { _, newValue in
-            if newValue && !previousAIEnabled {
-                previousAIEnabled = true
-                onAIEnabledChange(true)
-            } else if !newValue && previousAIEnabled {
-                previousAIEnabled = false
-                onAIEnabledChange(false)
-            }
         }
     }
 
@@ -204,7 +172,6 @@ struct SettingsView: View {
                 shortcutRow("Capture region (OCR)", action: .captureRegion, shortcut: $preferences.regionCaptureShortcut)
                 shortcutRow("Capture full screen (OCR)", action: .captureFullScreen, shortcut: $preferences.fullScreenCaptureShortcut)
                 shortcutRow("Toggle clipboard mode", action: .toggleClipboardMode, shortcut: $preferences.toggleClipboardModeShortcut)
-                shortcutRow("Toggle AI answer mode", action: .toggleAIAnswerMode, shortcut: $preferences.aiAnswerShortcut)
                 if let registrationError = shortcutRegistrationState.error {
                     Text(registrationError)
                         .font(.caption)
@@ -214,105 +181,6 @@ struct SettingsView: View {
                 Label("Shortcuts", systemImage: "keyboard")
             } footer: {
                 Text("Use at least two modifiers. Example: Command-Shift-1.")
-            }
-        }
-        .settingsPane()
-    }
-
-    private var aiPane: some View {
-        Form {
-            Section {
-                TextField("OpenAI-compatible base URL", text: $preferences.aiAnswerBaseURL)
-                SecureField("API key", text: $preferences.aiAnswerAPIKey)
-
-                HStack(spacing: 10) {
-                    Button {
-                        Task {
-                            isFetchingModels = true
-                            modelsError = nil
-                            let models = await onFetchModels()
-                            isFetchingModels = false
-                            availableModels = models
-                            if models.isEmpty {
-                                modelsError = "No models found. Enter model manually."
-                            }
-                        }
-                    } label: {
-                        Label("Fetch Models", systemImage: "arrow.clockwise")
-                    }
-                    .disabled(!preferences.isAIAnswerBaseURLAndAPIKeyComplete || isFetchingModels)
-
-                    if isFetchingModels {
-                        ProgressView()
-                            .controlSize(.small)
-                    }
-                }
-
-                if !availableModels.isEmpty {
-                    Picker("Model", selection: $preferences.aiAnswerModel) {
-                        ForEach(availableModels, id: \.self) { model in
-                            Text(model).tag(model)
-                        }
-                    }
-                } else {
-                    TextField("Model", text: $preferences.aiAnswerModel)
-                }
-
-                if let modelsError {
-                    Text(modelsError)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-
-                TextField("System prompt", text: $preferences.aiAnswerSystemPrompt, axis: .vertical)
-                    .lineLimit(2...4)
-            } header: {
-                Label("Connection", systemImage: "network")
-            } footer: {
-                Text("Changing connection details disables AI Answer Mode until the connection test passes again.")
-            }
-
-            Section {
-                HStack(spacing: 10) {
-                    Button {
-                        Task {
-                            isTestingAIConnection = true
-                            let errorMessage = await onAIConnectionTest()
-                            isTestingAIConnection = false
-                            aiTestSucceeded = (errorMessage == nil)
-                            aiTestMessage = errorMessage ?? "Connection successful"
-                        }
-                    } label: {
-                        Label("Test Connection", systemImage: "bolt.horizontal.circle")
-                    }
-                    .disabled(!preferences.isAIAnswerConfigComplete || isTestingAIConnection)
-
-                    if isTestingAIConnection {
-                        ProgressView()
-                            .controlSize(.small)
-                    }
-                }
-
-                if let aiTestMessage {
-                    SettingsStatusRow(
-                        systemImage: aiTestSucceeded ? "checkmark.circle.fill" : "exclamationmark.triangle.fill",
-                        title: aiTestSucceeded ? "Ready" : "Needs attention",
-                        message: aiTestMessage,
-                        tint: aiTestSucceeded ? .green : .red
-                    )
-                } else {
-                    SettingsStatusRow(
-                        systemImage: preferences.isAIAnswerModeAvailable ? "checkmark.circle.fill" : "circle.dashed",
-                        title: preferences.isAIAnswerModeAvailable ? "Ready" : "Not verified",
-                        message: preferences.isAIAnswerModeAvailable ? "AI Answer Mode can be enabled." : "Complete the fields and run a connection test.",
-                        tint: preferences.isAIAnswerModeAvailable ? .green : .secondary
-                    )
-                }
-
-                Toggle("Enable AI Answer Mode", isOn: $preferences.aiAnswerModeEnabled)
-                    .disabled(!preferences.isAIAnswerModeAvailable)
-            } header: {
-                Label("AI Answer Mode", systemImage: "sparkles")
             }
         }
         .settingsPane()
@@ -410,7 +278,6 @@ struct SettingsView: View {
 enum SettingsTab: Hashable {
     case general
     case capture
-    case ai
     case autoType
     case storage
     case annotation

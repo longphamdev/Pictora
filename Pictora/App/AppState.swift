@@ -13,7 +13,6 @@ enum ShortcutAction: UInt32, CaseIterable {
     case captureRegion = 1
     case captureFullScreen = 2
     case toggleClipboardMode = 3
-    case toggleAIAnswerMode = 4
     case toggleAutoType = 5
 
     var minimumModifierCount: Int {
@@ -28,10 +27,6 @@ final class AppState: ObservableObject {
     let captureCoordinator: CaptureCoordinator
     let annotationCoordinator: AnnotationCoordinator
     let autoTypeController: AutoTypeController
-    private let aiAnswerService: AIAnswerService
-    private let aiAnswerOverlayController: AIAnswerOverlayController
-
-    var aiAnswerOverlay: AIAnswerOverlayController { aiAnswerOverlayController }
     private let launchedAtLogin: Bool
 
     private var menuBarController: MenuBarController?
@@ -50,8 +45,6 @@ final class AppState: ObservableObject {
         captureCoordinator: CaptureCoordinator,
         annotationCoordinator: AnnotationCoordinator,
         autoTypeController: AutoTypeController,
-        aiAnswerService: AIAnswerService,
-        aiAnswerOverlayController: AIAnswerOverlayController,
         launchedAtLogin: Bool
     ) {
         self.preferences = preferences
@@ -59,8 +52,6 @@ final class AppState: ObservableObject {
         self.captureCoordinator = captureCoordinator
         self.annotationCoordinator = annotationCoordinator
         self.autoTypeController = autoTypeController
-        self.aiAnswerService = aiAnswerService
-        self.aiAnswerOverlayController = aiAnswerOverlayController
         self.launchedAtLogin = launchedAtLogin
     }
 
@@ -141,62 +132,6 @@ final class AppState: ObservableObject {
 
     func stopAutoType() {
         autoTypeController.stopTyping()
-    }
-
-    func toggleAIAnswerMode() {
-        guard preferences.isAIAnswerModeAvailable else {
-            NSSound.beep()
-            showSettingsWindow()
-            return
-        }
-
-        if preferences.aiAnswerModeEnabled {
-            disableAIAnswerMode()
-        } else {
-            enableAIAnswerMode()
-        }
-        menuBarController?.refreshModeIndicator()
-        NSSound.beep()
-    }
-
-    private func enableAIAnswerMode() {
-        preferences.aiAnswerModeEnabled = true
-        aiAnswerOverlayController.show()
-        aiAnswerOverlayController.setState(.idle)
-    }
-
-    private func disableAIAnswerMode() {
-        preferences.aiAnswerModeEnabled = false
-        aiAnswerOverlayController.hide()
-    }
-
-    func testAIAnswerConnection() async -> String? {
-        let configuration = AIAnswerConfiguration(
-            baseURL: preferences.aiAnswerBaseURL,
-            model: preferences.aiAnswerModel,
-            systemPrompt: preferences.aiAnswerSystemPrompt,
-            apiKey: preferences.aiAnswerAPIKey
-        )
-
-        do {
-            try await aiAnswerService.testConnection(configuration: configuration)
-            preferences.aiAnswerConnectionTestPassed = true
-            return nil
-        } catch {
-            preferences.aiAnswerConnectionTestPassed = false
-            preferences.aiAnswerModeEnabled = false
-            return error.localizedDescription
-        }
-    }
-
-    func fetchAvailableModels() async throws -> [String] {
-        let configuration = AIAnswerConfiguration(
-            baseURL: preferences.aiAnswerBaseURL,
-            model: preferences.aiAnswerModel,
-            systemPrompt: preferences.aiAnswerSystemPrompt,
-            apiKey: preferences.aiAnswerAPIKey
-        )
-        return try await aiAnswerService.fetchAvailableModels(configuration: configuration)
     }
 
     func captureRegion() {
@@ -314,23 +249,6 @@ final class AppState: ObservableObject {
                 self?.updateKeyboardShortcut(action, to: shortcut) ?? false
             },
             onLaunchAtLoginChange: { [weak self] in self?.updateLaunchAtLogin($0) },
-            onAIConnectionTest: { [weak self] in
-                guard let self else { return "App state unavailable" }
-                return await self.testAIAnswerConnection()
-            },
-            onAIEnabledChange: { [weak self] enabled in
-                guard let self else { return }
-                if enabled {
-                    self.aiAnswerOverlayController.show()
-                    self.aiAnswerOverlayController.setState(.idle)
-                } else {
-                    self.aiAnswerOverlayController.hide()
-                }
-            },
-            onFetchModels: { [weak self] in
-                guard let self else { return [] }
-                return (try? await self.fetchAvailableModels()) ?? []
-            },
             onOpenAnnotation: { [weak self] in
                 self?.showAnnotationEditor()
             }
@@ -363,8 +281,6 @@ final class AppState: ObservableObject {
                 self.captureFullScreen()
             case .toggleClipboardMode:
                 self.toggleClipboardMode()
-            case .toggleAIAnswerMode:
-                self.toggleAIAnswerMode()
             case .toggleAutoType:
                 self.toggleAutoType()
             }
@@ -379,7 +295,6 @@ final class AppState: ObservableObject {
             shortcuts[ShortcutAction.captureRegion.rawValue] = preferences.regionCaptureShortcut
             shortcuts[ShortcutAction.captureFullScreen.rawValue] = preferences.fullScreenCaptureShortcut
             shortcuts[ShortcutAction.toggleClipboardMode.rawValue] = preferences.toggleClipboardModeShortcut
-            shortcuts[ShortcutAction.toggleAIAnswerMode.rawValue] = preferences.aiAnswerShortcut
         }
         return shortcuts
     }
@@ -392,8 +307,6 @@ final class AppState: ObservableObject {
             preferences.fullScreenCaptureShortcut = shortcut
         case .toggleClipboardMode:
             preferences.toggleClipboardModeShortcut = shortcut
-        case .toggleAIAnswerMode:
-            preferences.aiAnswerShortcut = shortcut
         case .toggleAutoType:
             preferences.autoTypeShortcut = shortcut
         }

@@ -44,13 +44,6 @@ final class AppConfigTests: XCTestCase {
             regionCaptureShortcut: .captureFullScreen,
             fullScreenCaptureShortcut: .captureRegion,
             toggleClipboardModeShortcut: .toggleClipboardMode,
-            aiAnswerBaseURL: "https://example.com",
-            aiAnswerModel: "model",
-            aiAnswerSystemPrompt: "prompt",
-            aiAnswerAPIKey: "key",
-            aiAnswerConnectionTestPassed: true,
-            aiAnswerModeEnabled: true,
-            aiAnswerShortcut: .toggleAIAnswerMode,
             autoTypeCPM: 777,
             autoTypeDelay: 2.5,
             autoTypeShortcut: shortcut,
@@ -72,15 +65,59 @@ final class AppConfigTests: XCTestCase {
         XCTAssertTrue(decoded.storeExtractedTextInHistory)
         XCTAssertEqual(decoded.regionCaptureShortcut, .captureFullScreen)
         XCTAssertEqual(decoded.fullScreenCaptureShortcut, .captureRegion)
-        XCTAssertEqual(decoded.aiAnswerBaseURL, "https://example.com")
-        XCTAssertEqual(decoded.aiAnswerModel, "model")
-        XCTAssertEqual(decoded.aiAnswerSystemPrompt, "prompt")
-        XCTAssertEqual(decoded.aiAnswerAPIKey, "key")
-        XCTAssertTrue(decoded.aiAnswerConnectionTestPassed)
-        XCTAssertTrue(decoded.aiAnswerModeEnabled)
         XCTAssertEqual(decoded.autoTypeCPM, 777)
         XCTAssertEqual(decoded.autoTypeDelay, 2.5)
         XCTAssertEqual(decoded.autoTypeShortcut, shortcut)
         XCTAssertTrue(decoded.completedOnboarding)
+    }
+
+    func testDecodingLegacyAIConfigPreservesNonAIValuesAndDropsAIKeysOnEncode() throws {
+        let legacyData = Data("""
+        {
+          "version": 3,
+          "clipboardMode": "image",
+          "launchAtLoginEnabled": true,
+          "localSaveDirectory": "/tmp/legacy",
+          "rcloneExecutablePath": "/opt/homebrew/bin/rclone",
+          "rcloneConfigPath": "/tmp/rclone.conf",
+          "rcloneRemotePath": "remote:pictora",
+          "shouldUploadToCloud": true,
+          "notificationsEnabled": false,
+          "storeExtractedTextInHistory": true,
+          "aiAnswerBaseURL": "https://example.com/v1",
+          "aiAnswerModel": "model",
+          "aiAnswerSystemPrompt": "prompt",
+          "aiAnswerAPIKey": "secret-key",
+          "aiAnswerConnectionTestPassed": true,
+          "aiAnswerModeEnabled": true,
+          "aiAnswerShortcut": { "keyCode": 50, "modifierFlagsRawValue": 1310720 },
+          "autoTypeCPM": 600,
+          "autoTypeDelay": 1.5,
+          "completedOnboarding": true
+        }
+        """.utf8)
+
+        let decoded = try JSONDecoder().decode(AppConfig.self, from: legacyData)
+
+        XCTAssertEqual(decoded.version, 3)
+        XCTAssertEqual(decoded.clipboardMode, .image)
+        XCTAssertTrue(decoded.launchAtLoginEnabled)
+        XCTAssertEqual(decoded.localSaveDirectory, "/tmp/legacy")
+        XCTAssertEqual(decoded.rcloneExecutablePath, "/opt/homebrew/bin/rclone")
+        XCTAssertEqual(decoded.rcloneConfigPath, "/tmp/rclone.conf")
+        XCTAssertEqual(decoded.rcloneRemotePath, "remote:pictora")
+        XCTAssertTrue(decoded.shouldUploadToCloud)
+        XCTAssertFalse(decoded.notificationsEnabled)
+        XCTAssertTrue(decoded.storeExtractedTextInHistory)
+        XCTAssertEqual(decoded.autoTypeCPM, 600)
+        XCTAssertEqual(decoded.autoTypeDelay, 1.5)
+        XCTAssertTrue(decoded.completedOnboarding)
+
+        let encoded = try JSONEncoder().encode(decoded)
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        let aiKeys = object.keys.filter { $0.lowercased().hasPrefix("aianswer") }
+        XCTAssertTrue(aiKeys.isEmpty, "Expected AI keys to be dropped, found: \(aiKeys)")
+        XCTAssertEqual(object["localSaveDirectory"] as? String, "/tmp/legacy")
+        XCTAssertEqual(object["rcloneRemotePath"] as? String, "remote:pictora")
     }
 }

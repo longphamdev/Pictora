@@ -30,13 +30,6 @@ struct AppConfig: Codable {
     var regionCaptureShortcut: KeyboardShortcut = .captureRegion
     var fullScreenCaptureShortcut: KeyboardShortcut = .captureFullScreen
     var toggleClipboardModeShortcut: KeyboardShortcut = .toggleClipboardMode
-    var aiAnswerBaseURL: String = ""
-    var aiAnswerModel: String = ""
-    var aiAnswerSystemPrompt: String = ""
-    var aiAnswerAPIKey: String = ""
-    var aiAnswerConnectionTestPassed: Bool = false
-    var aiAnswerModeEnabled: Bool = false
-    var aiAnswerShortcut: KeyboardShortcut = .toggleAIAnswerMode
     var autoTypeCPM: Int = AutoTypeConfiguration.defaultCPM
     var autoTypeDelay: TimeInterval = AutoTypeConfiguration.defaultDelay
     var autoTypeShortcut: KeyboardShortcut = .toggleAutoType
@@ -57,13 +50,6 @@ struct AppConfig: Codable {
         case regionCaptureShortcut
         case fullScreenCaptureShortcut
         case toggleClipboardModeShortcut
-        case aiAnswerBaseURL
-        case aiAnswerModel
-        case aiAnswerSystemPrompt
-        case aiAnswerAPIKey
-        case aiAnswerConnectionTestPassed
-        case aiAnswerModeEnabled
-        case aiAnswerShortcut
         case autoTypeCPM
         case autoTypeDelay
         case autoTypeShortcut
@@ -90,13 +76,6 @@ struct AppConfig: Codable {
         regionCaptureShortcut: KeyboardShortcut = .captureRegion,
         fullScreenCaptureShortcut: KeyboardShortcut = .captureFullScreen,
         toggleClipboardModeShortcut: KeyboardShortcut = .toggleClipboardMode,
-        aiAnswerBaseURL: String = "",
-        aiAnswerModel: String = "",
-        aiAnswerSystemPrompt: String = "",
-        aiAnswerAPIKey: String = "",
-        aiAnswerConnectionTestPassed: Bool = false,
-        aiAnswerModeEnabled: Bool = false,
-        aiAnswerShortcut: KeyboardShortcut = .toggleAIAnswerMode,
         autoTypeCPM: Int = AutoTypeConfiguration.defaultCPM,
         autoTypeDelay: TimeInterval = AutoTypeConfiguration.defaultDelay,
         autoTypeShortcut: KeyboardShortcut = .toggleAutoType,
@@ -116,13 +95,6 @@ struct AppConfig: Codable {
         self.regionCaptureShortcut = regionCaptureShortcut
         self.fullScreenCaptureShortcut = fullScreenCaptureShortcut
         self.toggleClipboardModeShortcut = toggleClipboardModeShortcut
-        self.aiAnswerBaseURL = aiAnswerBaseURL
-        self.aiAnswerModel = aiAnswerModel
-        self.aiAnswerSystemPrompt = aiAnswerSystemPrompt
-        self.aiAnswerAPIKey = aiAnswerAPIKey
-        self.aiAnswerConnectionTestPassed = aiAnswerConnectionTestPassed
-        self.aiAnswerModeEnabled = aiAnswerModeEnabled
-        self.aiAnswerShortcut = aiAnswerShortcut
         self.autoTypeCPM = autoTypeCPM
         self.autoTypeDelay = autoTypeDelay
         self.autoTypeShortcut = autoTypeShortcut
@@ -147,13 +119,6 @@ struct AppConfig: Codable {
         regionCaptureShortcut = try container.decodeIfPresent(KeyboardShortcut.self, forKey: .regionCaptureShortcut) ?? oldShortcut ?? .captureRegion
         fullScreenCaptureShortcut = try container.decodeIfPresent(KeyboardShortcut.self, forKey: .fullScreenCaptureShortcut) ?? .captureFullScreen
         toggleClipboardModeShortcut = try container.decodeIfPresent(KeyboardShortcut.self, forKey: .toggleClipboardModeShortcut) ?? .toggleClipboardMode
-        aiAnswerBaseURL = try container.decodeIfPresent(String.self, forKey: .aiAnswerBaseURL) ?? ""
-        aiAnswerModel = try container.decodeIfPresent(String.self, forKey: .aiAnswerModel) ?? ""
-        aiAnswerSystemPrompt = try container.decodeIfPresent(String.self, forKey: .aiAnswerSystemPrompt) ?? ""
-        aiAnswerAPIKey = try container.decodeIfPresent(String.self, forKey: .aiAnswerAPIKey) ?? ""
-        aiAnswerConnectionTestPassed = try container.decodeIfPresent(Bool.self, forKey: .aiAnswerConnectionTestPassed) ?? false
-        aiAnswerModeEnabled = try container.decodeIfPresent(Bool.self, forKey: .aiAnswerModeEnabled) ?? false
-        aiAnswerShortcut = try container.decodeIfPresent(KeyboardShortcut.self, forKey: .aiAnswerShortcut) ?? .toggleAIAnswerMode
         let decodedCPM = try container.decodeIfPresent(Int.self, forKey: .autoTypeCPM) ?? AutoTypeConfiguration.defaultCPM
         autoTypeCPM = min(max(decodedCPM, AutoTypeConfiguration.cpmRange.lowerBound), AutoTypeConfiguration.cpmRange.upperBound)
         let decodedDelay = try container.decodeIfPresent(TimeInterval.self, forKey: .autoTypeDelay) ?? AutoTypeConfiguration.defaultDelay
@@ -184,13 +149,6 @@ struct AppConfig: Codable {
         try container.encode(regionCaptureShortcut, forKey: .regionCaptureShortcut)
         try container.encode(fullScreenCaptureShortcut, forKey: .fullScreenCaptureShortcut)
         try container.encode(toggleClipboardModeShortcut, forKey: .toggleClipboardModeShortcut)
-        try container.encode(aiAnswerBaseURL, forKey: .aiAnswerBaseURL)
-        try container.encode(aiAnswerModel, forKey: .aiAnswerModel)
-        try container.encode(aiAnswerSystemPrompt, forKey: .aiAnswerSystemPrompt)
-        try container.encode(aiAnswerAPIKey, forKey: .aiAnswerAPIKey)
-        try container.encode(aiAnswerConnectionTestPassed, forKey: .aiAnswerConnectionTestPassed)
-        try container.encode(aiAnswerModeEnabled, forKey: .aiAnswerModeEnabled)
-        try container.encode(aiAnswerShortcut, forKey: .aiAnswerShortcut)
         try container.encode(autoTypeCPM, forKey: .autoTypeCPM)
         try container.encode(autoTypeDelay, forKey: .autoTypeDelay)
         try container.encode(autoTypeShortcut, forKey: .autoTypeShortcut)
