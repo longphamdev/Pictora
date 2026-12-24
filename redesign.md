@@ -136,7 +136,6 @@ Use short labels for controls and put guidance in section footers. Avoid visible
 
 ## Engineering Guardrails
 
-- Run GitNexus impact analysis before modifying view symbols or app state entry points.
 - Keep UI changes in feature view files unless window behavior requires `AppState` or AppKit controller changes.
 - Preserve existing user preferences and defaults during layout changes.
 - Build with the macOS deployment target in mind. This project currently targets macOS 14, so avoid APIs that require newer OS versions unless guarded.
