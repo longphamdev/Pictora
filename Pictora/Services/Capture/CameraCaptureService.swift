@@ -16,6 +16,7 @@ enum CameraCaptureError: LocalizedError, Equatable {
     case selectedCameraDisconnected
     case sessionRuntimeError(String)
     case sessionInterrupted
+    case photoDimensionsUnavailable
 
     var errorDescription: String? {
         switch self {
@@ -33,6 +34,8 @@ enum CameraCaptureError: LocalizedError, Equatable {
             return "The camera stopped working: \(message)"
         case .sessionInterrupted:
             return "The camera was interrupted before the photo could be captured."
+        case .photoDimensionsUnavailable:
+            return "The active camera format does not support photo capture."
         }
     }
 }
@@ -53,6 +56,51 @@ protocol CameraCaptureSession: AnyObject {
     func stop()
     func selectDevice(id: String)
     func capturePhoto()
+}
+
+struct CameraPhotoCaptureDimensions: Equatable {
+    let outputMax: CMVideoDimensions
+    let settingsMax: CMVideoDimensions
+
+    static func == (lhs: CameraPhotoCaptureDimensions, rhs: CameraPhotoCaptureDimensions) -> Bool {
+        lhs.outputMax.width == rhs.outputMax.width &&
+            lhs.outputMax.height == rhs.outputMax.height &&
+            lhs.settingsMax.width == rhs.settingsMax.width &&
+            lhs.settingsMax.height == rhs.settingsMax.height
+    }
+}
+
+final class CameraStartGuard {
+    private let lock = NSLock()
+    private var generation = 0
+
+    func advance() -> Int {
+        lock.lock()
+        defer { lock.unlock() }
+        generation += 1
+        return generation
+    }
+
+    func isCurrent(_ generation: Int) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return self.generation == generation
+    }
+}
+
+private enum CameraConnectionConfigurator {
+    static func configure(previewLayer: AVCaptureVideoPreviewLayer, photoOutput: AVCapturePhotoOutput) {
+        if let previewConnection = previewLayer.connection,
+           previewConnection.isVideoMirroringSupported {
+            previewConnection.automaticallyAdjustsVideoMirroring = false
+            previewConnection.isVideoMirrored = true
+        }
+        if let photoConnection = photoOutput.connection(with: .video),
+           photoConnection.isVideoMirroringSupported {
+            photoConnection.automaticallyAdjustsVideoMirroring = false
+            photoConnection.isVideoMirrored = false
+        }
+    }
 }
 
 final class CameraPreviewView: NSView {
@@ -136,12 +184,14 @@ final class AVCameraCaptureSession: NSObject, CameraCaptureSession {
     private let sessionQueue = DispatchQueue(label: "Pictora.CameraSession", qos: .userInitiated)
     private let videoQueue = DispatchQueue(label: "Pictora.CameraFrames", qos: .userInitiated)
     private let discoverySession: AVCaptureDevice.DiscoverySession
+    private let startGuard = CameraStartGuard()
 
     private var deviceObservers: [NSObjectProtocol] = []
     private var devices: [CameraDeviceInfo] = []
     private var isStarted = false
     private var selectedDeviceID: String?
     private var configuredDeviceID: String?
+    private var configuredDevice: AVCaptureDevice?
     private var frameToken = 0
     private var currentFrameDelegate: FrameStreamDelegate?
     private var pendingPhotoDelegate: PhotoCaptureDelegate?
@@ -197,6 +247,13 @@ final class AVCameraCaptureSession: NSObject, CameraCaptureSession {
         }
     }
 
+    static func photoCaptureDimensions(
+        forActiveFormatSupported supportedDimensions: [CMVideoDimensions]
+    ) -> CameraPhotoCaptureDimensions? {
+        guard let largest = largestPhotoDimensions(in: supportedDimensions) else { return nil }
+        return CameraPhotoCaptureDimensions(outputMax: largest, settingsMax: largest)
+    }
+
     func start() {
         guard !isStarted else { return }
         isStarted = true
@@ -250,7 +307,8 @@ final class AVCameraCaptureSession: NSObject, CameraCaptureSession {
         isStarted = false
         selectedDeviceID = nil
         configuredDeviceID = nil
-        frameToken += 1
+        configuredDevice = nil
+        frameToken = startGuard.advance()
         pendingPhotoDelegate = nil
         currentFrameDelegate = nil
 
@@ -274,7 +332,8 @@ final class AVCameraCaptureSession: NSObject, CameraCaptureSession {
 
         selectedDeviceID = id
         configuredDeviceID = id
-        frameToken += 1
+        configuredDevice = device
+        frameToken = startGuard.advance()
         pendingPhotoDelegate = nil
         currentFrameDelegate = nil
         delegate?.cameraSession(self, didSetFramesFlowing: false)
@@ -283,18 +342,29 @@ final class AVCameraCaptureSession: NSObject, CameraCaptureSession {
 
     func capturePhoto() {
         guard isStarted,
-              selectedDeviceID != nil,
-              configuredDeviceID == selectedDeviceID else {
+              let selectedDeviceID,
+              configuredDeviceID == selectedDeviceID,
+              let device = configuredDevice else {
             delegate?.cameraSession(self, didFail: CameraCaptureError.noCameraAvailable)
             return
+        }
+        // Always derive the request from the format active right now. The system or another
+        // app may have changed the active format since this session was configured, and
+        // capturePhoto throws an exception if the settings dimensions are not supported.
+        guard let dimensions = Self.photoCaptureDimensions(
+            forActiveFormatSupported: device.activeFormat.supportedMaxPhotoDimensions
+        ) else {
+            delegate?.cameraSession(self, didFail: CameraCaptureError.photoDimensionsUnavailable)
+            return
+        }
+        if photoOutput.maxPhotoDimensions.width != dimensions.outputMax.width ||
+            photoOutput.maxPhotoDimensions.height != dimensions.outputMax.height {
+            photoOutput.maxPhotoDimensions = dimensions.outputMax
         }
 
         let settings = AVCapturePhotoSettings()
         settings.photoQualityPrioritization = .quality
-        let maxPhotoDimensions = photoOutput.maxPhotoDimensions
-        if maxPhotoDimensions.width > 0 && maxPhotoDimensions.height > 0 {
-            settings.maxPhotoDimensions = maxPhotoDimensions
-        }
+        settings.maxPhotoDimensions = dimensions.settingsMax
         let token = frameToken
         let photoDelegate = PhotoCaptureDelegate { [weak self] result in
             DispatchQueue.main.async { [weak self] in
@@ -326,7 +396,8 @@ final class AVCameraCaptureSession: NSObject, CameraCaptureSession {
         if let selectedDeviceID, !updated.contains(where: { $0.id == selectedDeviceID }) {
             self.selectedDeviceID = nil
             configuredDeviceID = nil
-            frameToken += 1
+            configuredDevice = nil
+            frameToken = startGuard.advance()
             pendingPhotoDelegate = nil
             currentFrameDelegate = nil
             stopAndClearSession()
@@ -350,9 +421,12 @@ final class AVCameraCaptureSession: NSObject, CameraCaptureSession {
         let videoOutput = self.videoOutput
         let photoOutput = self.photoOutput
         let videoQueue = self.videoQueue
+        let previewLayer = previewLayerView.previewLayer
+        let startGuard = self.startGuard
         sessionQueue.async { [weak self] in
             var failure: CameraCaptureError?
 
+            guard startGuard.isCurrent(token) else { return }
             do {
                 try Self.reconfigure(session: session, outputs: [videoOutput, photoOutput]) {
                     let input = try AVCaptureDeviceInput(device: device)
@@ -365,70 +439,62 @@ final class AVCameraCaptureSession: NSObject, CameraCaptureSession {
                     }
                     photoOutput.maxPhotoQualityPrioritization = .quality
                 }
-                // Select the format with the largest supported photo dimensions after the
-                // preset is committed so the preset cannot overwrite the explicit choice.
+                guard startGuard.isCurrent(token) else { return }
+
                 do {
                     try device.lockForConfiguration()
                     defer { device.unlockForConfiguration() }
+                    guard startGuard.isCurrent(token) else { return }
+
                     if let largestFormat = device.formats.max(by: {
                         Self.photoArea(of: $0) < Self.photoArea(of: $1)
                     }) {
                         device.activeFormat = largestFormat
                     }
+                    let supportedDimensions = device.activeFormat.supportedMaxPhotoDimensions
+                    guard let dimensions = Self.photoCaptureDimensions(
+                        forActiveFormatSupported: supportedDimensions
+                    ) else {
+                        failure = .photoDimensionsUnavailable
+                        return
+                    }
+                    photoOutput.maxPhotoDimensions = dimensions.outputMax
+
+                    guard startGuard.isCurrent(token) else { return }
+                    CameraConnectionConfigurator.configure(previewLayer: previewLayer, photoOutput: photoOutput)
+                    videoOutput.setSampleBufferDelegate(frameDelegate, queue: videoQueue)
+                    // Keep the device locked until startRunning returns so the .photo preset
+                    // cannot change activeFormat back to a smaller streaming format.
+                    session.startRunning()
+                    if !session.isRunning {
+                        failure = .configurationFailed("The camera could not start.")
+                    }
+                } catch let error as CameraCaptureError {
+                    failure = error
                 } catch {
-                    // Keep the device's current format when selecting its largest format fails.
-                }
-                let supportedDimensions = device.activeFormat.supportedMaxPhotoDimensions
-                if let largestDimensions = Self.largestPhotoDimensions(in: supportedDimensions) {
-                    // Both the output and each photo request must ask for the maximum dimensions;
-                    // otherwise AVFoundation returns the default (smaller) photo size.
-                    photoOutput.maxPhotoDimensions = largestDimensions
+                    failure = .configurationFailed(error.localizedDescription)
                 }
             } catch let error as CameraCaptureError {
                 failure = error
             } catch {
-                failure = CameraCaptureError.configurationFailed(error.localizedDescription)
+                failure = .configurationFailed(error.localizedDescription)
             }
 
-            let configurationFailure = failure
-
+            guard let failure else { return }
             DispatchQueue.main.async { [weak self] in
-                guard let self else { return }
-                guard self.isStarted, self.frameToken == token else {
-                    self.sessionQueue.async {
-                        if session.isRunning {
-                            session.stopRunning()
-                        }
-                    }
-                    return
-                }
-                if let configurationFailure {
-                    self.configuredDeviceID = nil
-                    self.delegate?.cameraSession(self, didFail: configurationFailure)
-                    return
-                }
-                self.configureConnections()
-                videoOutput.setSampleBufferDelegate(frameDelegate, queue: videoQueue)
-                self.sessionQueue.async {
-                    if !session.isRunning {
-                        session.startRunning()
-                    }
-                }
+                guard let self, self.isStarted, self.frameToken == token else { return }
+                self.configuredDeviceID = nil
+                self.configuredDevice = nil
+                self.delegate?.cameraSession(self, didFail: failure)
             }
         }
     }
 
     private func configureConnections() {
-        if let previewConnection = previewLayerView.previewLayer.connection,
-           previewConnection.isVideoMirroringSupported {
-            previewConnection.automaticallyAdjustsVideoMirroring = false
-            previewConnection.isVideoMirrored = true
-        }
-        if let photoConnection = photoOutput.connection(with: .video),
-           photoConnection.isVideoMirroringSupported {
-            photoConnection.automaticallyAdjustsVideoMirroring = false
-            photoConnection.isVideoMirrored = false
-        }
+        CameraConnectionConfigurator.configure(
+            previewLayer: previewLayerView.previewLayer,
+            photoOutput: photoOutput
+        )
     }
 
     private func stopAndClearSession() {

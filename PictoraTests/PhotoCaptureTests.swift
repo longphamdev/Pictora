@@ -1338,6 +1338,58 @@ final class PhotoCaptureTests: XCTestCase {
         XCTAssertEqual(largest?.height, 1440)
     }
 
+    func testPhotoCaptureDimensionsUseCurrentActiveFormatWhenItDiffersFromRequestedMaximum() {
+        // The session was configured for 1920x1440, but the active format changed later to
+        // one whose supported photo dimensions top out at 1920x1080 (or 1280x720 on webcam).
+        let activeAfterChange = [
+            CMVideoDimensions(width: 1920, height: 1080),
+            CMVideoDimensions(width: 640, height: 480)
+        ]
+        let dimensions = AVCameraCaptureSession.photoCaptureDimensions(
+            forActiveFormatSupported: activeAfterChange
+        )
+        XCTAssertEqual(dimensions?.outputMax.width, 1920)
+        XCTAssertEqual(dimensions?.outputMax.height, 1080)
+        XCTAssertEqual(dimensions?.settingsMax.width, 1920)
+        XCTAssertEqual(dimensions?.settingsMax.height, 1080)
+
+        let webcam = AVCameraCaptureSession.photoCaptureDimensions(
+            forActiveFormatSupported: [
+                CMVideoDimensions(width: 1280, height: 720),
+                CMVideoDimensions(width: 640, height: 480)
+            ]
+        )
+        XCTAssertEqual(webcam?.outputMax.width, 1280)
+        XCTAssertEqual(webcam?.outputMax.height, 720)
+        XCTAssertEqual(webcam?.settingsMax.width, 1280)
+        XCTAssertEqual(webcam?.settingsMax.height, 720)
+
+        XCTAssertNil(AVCameraCaptureSession.photoCaptureDimensions(forActiveFormatSupported: []))
+    }
+
+    func testPhotoCaptureDimensionsRestoreLargestSizeForActiveFormat() {
+        let dimensions = AVCameraCaptureSession.photoCaptureDimensions(
+            forActiveFormatSupported: [
+                CMVideoDimensions(width: 1920, height: 1440),
+                CMVideoDimensions(width: 1920, height: 1080),
+                CMVideoDimensions(width: 640, height: 480)
+            ]
+        )
+        XCTAssertEqual(dimensions?.outputMax.width, 1920)
+        XCTAssertEqual(dimensions?.outputMax.height, 1440)
+        XCTAssertEqual(dimensions?.settingsMax.width, 1920)
+        XCTAssertEqual(dimensions?.settingsMax.height, 1440)
+    }
+
+    func testCameraStartGuardRejectsStaleStartTokens() {
+        let guardToken = CameraStartGuard()
+        let first = guardToken.advance()
+        XCTAssertTrue(guardToken.isCurrent(first))
+        let second = guardToken.advance()
+        XCTAssertFalse(guardToken.isCurrent(first))
+        XCTAssertTrue(guardToken.isCurrent(second))
+    }
+
     func testRealAVCaptureSessionReconfiguresRepeatedlyWhileRunning() throws {
         let session = AVCaptureSession()
         let initialVideo = AVCaptureVideoDataOutput()
