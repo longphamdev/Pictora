@@ -60,6 +60,8 @@
 		TEST00010000000000000003 /* AutoTypeControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST00020000000000000003 /* AutoTypeControllerTests.swift */; };
 		TEST00010000000000000004 /* AppConfigTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST00020000000000000004 /* AppConfigTests.swift */; };
 		TEST00010000000000000005 /* GlobalHotKeyManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST00020000000000000005 /* GlobalHotKeyManagerTests.swift */; };
+		TEST000100000000000000A1 /* AnnotationRendererTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST000200000000000000A1 /* AnnotationRendererTests.swift */; };
+		TEST000100000000000000A2 /* LocalStorageServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST000200000000000000A2 /* LocalStorageServiceTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -128,6 +130,8 @@
 		TEST00020000000000000003 /* AutoTypeControllerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AutoTypeControllerTests.swift; path = PictoraTests/AutoTypeControllerTests.swift; sourceTree = "<group>"; };
 		TEST00020000000000000004 /* AppConfigTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppConfigTests.swift; path = PictoraTests/AppConfigTests.swift; sourceTree = "<group>"; };
 		TEST00020000000000000005 /* GlobalHotKeyManagerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = GlobalHotKeyManagerTests.swift; path = PictoraTests/GlobalHotKeyManagerTests.swift; sourceTree = "<group>"; };
+		TEST000200000000000000A1 /* AnnotationRendererTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AnnotationRendererTests.swift; path = PictoraTests/AnnotationRendererTests.swift; sourceTree = "<group>"; };
+		TEST000200000000000000A2 /* LocalStorageServiceTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LocalStorageServiceTests.swift; path = PictoraTests/LocalStorageServiceTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -238,6 +242,8 @@
 				TEST00020000000000000003 /* AutoTypeControllerTests.swift */,
 				TEST00020000000000000004 /* AppConfigTests.swift */,
 				TEST00020000000000000005 /* GlobalHotKeyManagerTests.swift */,
+				TEST000200000000000000A1 /* AnnotationRendererTests.swift */,
+				TEST000200000000000000A2 /* LocalStorageServiceTests.swift */,
 			);
 			name = PictoraTests;
 			sourceTree = SOURCE_ROOT;
@@ -398,6 +404,8 @@
 				TEST00010000000000000003 /* AutoTypeControllerTests.swift in Sources */,
 				TEST00010000000000000004 /* AppConfigTests.swift in Sources */,
 				TEST00010000000000000005 /* GlobalHotKeyManagerTests.swift in Sources */,
+				TEST000100000000000000A1 /* AnnotationRendererTests.swift in Sources */,
+				TEST000100000000000000A2 /* LocalStorageServiceTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
