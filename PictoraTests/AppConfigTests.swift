@@ -17,6 +17,7 @@ final class AppConfigTests: XCTestCase {
 
         XCTAssertEqual(config.version, 3)
         XCTAssertEqual(config.clipboardMode, .image)
+        XCTAssertNil(config.lastUsedCameraID)
         XCTAssertFalse(config.notificationsEnabled)
         XCTAssertEqual(config.localSaveDirectory, "/tmp/pictora")
         XCTAssertEqual(config.autoTypeCPM, AutoTypeConfiguration.defaultCPM)
@@ -32,6 +33,7 @@ final class AppConfigTests: XCTestCase {
         let original = AppConfig(
             version: 3,
             clipboardMode: .image,
+            lastUsedCameraID: "faceTime-camera",
             launchAtLoginEnabled: true,
             startInMinimalModeWhenLaunchingAtLogin: true,
             localSaveDirectory: "/tmp/Pictora",
@@ -54,6 +56,7 @@ final class AppConfigTests: XCTestCase {
 
         XCTAssertEqual(decoded.version, 3)
         XCTAssertEqual(decoded.clipboardMode, .image)
+        XCTAssertEqual(decoded.lastUsedCameraID, "faceTime-camera")
         XCTAssertTrue(decoded.launchAtLoginEnabled)
         XCTAssertTrue(decoded.startInMinimalModeWhenLaunchingAtLogin)
         XCTAssertEqual(decoded.localSaveDirectory, "/tmp/Pictora")
@@ -101,6 +104,7 @@ final class AppConfigTests: XCTestCase {
 
         XCTAssertEqual(decoded.version, 3)
         XCTAssertEqual(decoded.clipboardMode, .image)
+        XCTAssertNil(decoded.lastUsedCameraID)
         XCTAssertTrue(decoded.launchAtLoginEnabled)
         XCTAssertEqual(decoded.localSaveDirectory, "/tmp/legacy")
         XCTAssertEqual(decoded.rcloneExecutablePath, "/opt/homebrew/bin/rclone")
@@ -387,6 +391,7 @@ final class AppConfigStoreTests: XCTestCase {
         let original = AppConfig(
             version: 3,
             clipboardMode: .camera,
+            lastUsedCameraID: "iphone-camera",
             launchAtLoginEnabled: true,
             startInMinimalModeWhenLaunchingAtLogin: true,
             localSaveDirectory: "/tmp/camera",
@@ -432,6 +437,7 @@ final class AppConfigStoreTests: XCTestCase {
         let loaded = reloadedStore.load()
         XCTAssertNil(reloadedStore.loadIssue)
         XCTAssertEqual(loaded.clipboardMode, .camera)
+        XCTAssertEqual(loaded.lastUsedCameraID, "iphone-camera")
         XCTAssertTrue(loaded.cameraModeEnabled)
         XCTAssertTrue(loaded.launchAtLoginEnabled)
         XCTAssertTrue(loaded.startInMinimalModeWhenLaunchingAtLogin)
@@ -452,6 +458,7 @@ final class AppConfigStoreTests: XCTestCase {
 
         let preferences = AppPreferences(configStore: makeStore())
         XCTAssertEqual(preferences.clipboardMode, .camera)
+        XCTAssertEqual(preferences.lastUsedCameraID, "iphone-camera")
     }
 
 }

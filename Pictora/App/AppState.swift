@@ -29,7 +29,7 @@ final class AppState: ObservableObject {
     let autoTypeController: AutoTypeController
     private let launchedAtLogin: Bool
     private let permissionService: ScreenRecordingPermissionProviding
-    private let cameraChooser: CameraChooserPresenting
+    private let cameraPresenter: CameraCapturePresenting
 
     private var menuBarController: MenuBarController?
     private var historyWindowController: NSWindowController?
@@ -48,7 +48,7 @@ final class AppState: ObservableObject {
         autoTypeController: AutoTypeController,
         launchedAtLogin: Bool,
         permissionService: ScreenRecordingPermissionProviding? = nil,
-        cameraChooser: CameraChooserPresenting? = nil
+        cameraPresenter: CameraCapturePresenting
     ) {
         self.preferences = preferences
         self.historyStore = historyStore
@@ -57,7 +57,7 @@ final class AppState: ObservableObject {
         self.autoTypeController = autoTypeController
         self.launchedAtLogin = launchedAtLogin
         self.permissionService = permissionService ?? ScreenRecordingPermissionService()
-        self.cameraChooser = cameraChooser ?? MenuCameraChooser()
+        self.cameraPresenter = cameraPresenter
     }
 
     func configure() {
@@ -161,9 +161,13 @@ final class AppState: ObservableObject {
         autoTypeController.stopTyping()
     }
 
+    func shutdownCameraCapture() {
+        cameraPresenter.shutdown()
+    }
+
     func captureRegion() {
         if preferences.clipboardMode == .camera {
-            cameraChooser.present()
+            cameraPresenter.present()
         } else {
             Task { await captureCoordinator.capture(kind: .regionInteractive) }
         }
@@ -171,7 +175,7 @@ final class AppState: ObservableObject {
 
     func captureFullScreen() {
         if preferences.clipboardMode == .camera {
-            cameraChooser.present()
+            cameraPresenter.present()
         } else {
             Task { await captureCoordinator.capture(kind: .fullScreen) }
         }
@@ -179,7 +183,7 @@ final class AppState: ObservableObject {
 
     func performMenuCapture(kind: CaptureKind) {
         if preferences.clipboardMode == .camera {
-            cameraChooser.present()
+            cameraPresenter.present()
         } else if isReadyForNormalUsage {
             switch kind {
             case .regionInteractive:

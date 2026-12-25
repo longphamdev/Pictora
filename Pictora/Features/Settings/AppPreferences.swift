@@ -3,6 +3,7 @@ import Combine
 
 final class AppPreferences: ObservableObject {
     @Published var clipboardMode: CaptureClipboardMode { didSet { persist() } }
+    @Published var lastUsedCameraID: String? { didSet { persist() } }
     @Published var launchAtLoginEnabled: Bool { didSet { persist() } }
     @Published var startInMinimalModeWhenLaunchingAtLogin: Bool { didSet { persist() } }
     @Published var localSaveDirectory: String { didSet { persist() } }
@@ -30,6 +31,7 @@ final class AppPreferences: ObservableObject {
         self.configStore = configStore
         let config = configStore.load()
         self.clipboardMode = config.clipboardMode
+        self.lastUsedCameraID = config.lastUsedCameraID
         self.launchAtLoginEnabled = config.launchAtLoginEnabled
         self.startInMinimalModeWhenLaunchingAtLogin = config.startInMinimalModeWhenLaunchingAtLogin
         self.localSaveDirectory = config.localSaveDirectory
@@ -60,6 +62,7 @@ final class AppPreferences: ObservableObject {
         configStore.save(
             AppConfig(
                 clipboardMode: clipboardMode,
+                lastUsedCameraID: lastUsedCameraID,
                 launchAtLoginEnabled: launchAtLoginEnabled,
                 startInMinimalModeWhenLaunchingAtLogin: startInMinimalModeWhenLaunchingAtLogin,
                 localSaveDirectory: localSaveDirectory,

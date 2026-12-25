@@ -36,19 +36,6 @@ struct SettingsRootView: View {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     fileprivate var appState: AppState?
-    private var photoImportRequestor: PhotoImportRequestor?
-
-    func installPhotoImportRequestor(_ requestor: PhotoImportRequestor?) {
-        photoImportRequestor = requestor
-    }
-
-    @MainActor @objc func validRequestor(
-        forSendType sendType: NSPasteboard.PasteboardType?,
-        returnType: NSPasteboard.PasteboardType?
-    ) -> Any? {
-        guard let photoImportRequestor else { return nil }
-        return photoImportRequestor.validRequestor(forSendType: sendType, returnType: returnType)
-    }
 
     private var wasLaunchedAtLogin: Bool {
         let userInfo = NSAppleEventManager.shared().currentAppleEvent?.paramDescriptor(forKeyword: keyAEPropData)
@@ -71,7 +58,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let notificationService = UserNotificationService()
         let autoTypeController = AutoTypeController(clipboardService: clipboardService)
         let captureService = ScreenCaptureService()
-        let photoImportService = PhotoImportService()
+        let photoDecoder = PhotoDecoder()
         let captureCoordinator = CaptureCoordinator(
             preferences: preferences,
             historyStore: historyStore,
@@ -82,11 +69,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             uploadService: uploadService,
             notificationService: notificationService
         )
-        installPhotoImportRequestor(
-            PhotoImportRequestor(
-                coordinator: captureCoordinator,
-                importService: photoImportService
-            )
+        let cameraPresenter = CameraCaptureWindowController(
+            preferences: preferences,
+            permissionService: CameraPermissionService(),
+            session: AVCameraCaptureSession(),
+            scheduler: DispatchCameraCaptureScheduler(),
+            onPhotoCaptured: { [weak captureCoordinator] data in
+                guard let captureCoordinator else { return }
+                Task { @MainActor in
+                    await captureCoordinator.capturePhoto(data: data, decoder: photoDecoder)
+                }
+            },
+            onCaptureFailed: { [weak captureCoordinator] error in
+                guard let captureCoordinator else { return }
+                Task { @MainActor in
+                    await captureCoordinator.capturePhotoFailed(error: error)
+                }
+            }
         )
         let annotationExportService = AnnotationExportService(
             clipboardService: clipboardService
@@ -102,7 +101,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             captureCoordinator: captureCoordinator,
             annotationCoordinator: annotationCoordinator,
             autoTypeController: autoTypeController,
-            launchedAtLogin: wasLaunchedAtLogin
+            launchedAtLogin: wasLaunchedAtLogin,
+            cameraPresenter: cameraPresenter
         )
         appState?.configure()
         NSApp.setActivationPolicy(.accessory)
@@ -111,6 +111,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        appState?.shutdownCameraCapture()
         appState?.stopAutoType()
     }
 }

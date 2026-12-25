@@ -60,11 +60,11 @@ final class CaptureCoordinator {
     }
 
     func capturePhoto(
-        payload: PhotoImportPayload,
-        importService: PhotoImportService
+        data: Data,
+        decoder: PhotoDecoder
     ) async {
         do {
-            let image = try await importService.loadImage(from: payload)
+            let image = try await decoder.loadImage(from: data)
             await processCapturedImage(image, clipboardMode: .camera)
         } catch {
             recordCaptureFailure(error: error)

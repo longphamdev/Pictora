@@ -106,14 +106,6 @@ private final class StubTextRecognitionService: TextRecognizing {
     }
 }
 
-private final class SpyCameraChooser: CameraChooserPresenting {
-    var presentCount = 0
-
-    func present() {
-        presentCount += 1
-    }
-}
-
 private final class CountingScreenCaptureService: ScreenCapturing, @unchecked Sendable {
     private let lock = NSLock()
     private var count = 0
@@ -133,6 +125,111 @@ private final class CountingScreenCaptureService: ScreenCapturing, @unchecked Se
 }
 
 @MainActor
+private final class FakeCameraPermissionService: CameraPermissionProviding {
+    var status: CameraAuthorizationStatus
+    var requestCount = 0
+    var openSystemSettingsCount = 0
+    private var pendingCompletion: (@MainActor (Bool) -> Void)?
+
+    init(status: CameraAuthorizationStatus) {
+        self.status = status
+    }
+
+    func currentStatus() -> CameraAuthorizationStatus {
+        status
+    }
+
+    func requestAccess(_ completion: @escaping @MainActor (Bool) -> Void) {
+        requestCount += 1
+        pendingCompletion = completion
+    }
+
+    func openSystemSettings() {
+        openSystemSettingsCount += 1
+    }
+
+    func completeRequest(granted: Bool) {
+        status = granted ? .authorized : .denied
+        let completion = pendingCompletion
+        pendingCompletion = nil
+        completion?(granted)
+    }
+}
+
+@MainActor
+private final class FakeCameraCaptureSession: CameraCaptureSession {
+    weak var delegate: CameraCaptureSessionDelegate?
+    let previewView = NSView()
+
+    var startCount = 0
+    var stopCount = 0
+    var selectedDeviceIDs: [String] = []
+    var captureCount = 0
+
+    func start() {
+        startCount += 1
+    }
+
+    func stop() {
+        stopCount += 1
+    }
+
+    func selectDevice(id: String) {
+        selectedDeviceIDs.append(id)
+    }
+
+    func capturePhoto() {
+        captureCount += 1
+    }
+
+    func pushDevices(_ devices: [CameraDeviceInfo]) {
+        delegate?.cameraSession(self, didUpdateDevices: devices)
+    }
+
+    func setFramesFlowing(_ flowing: Bool) {
+        delegate?.cameraSession(self, didSetFramesFlowing: flowing)
+    }
+
+    func completeCapture(data: Data) {
+        delegate?.cameraSession(self, didCapturePhoto: data)
+    }
+
+    func fail(_ error: Error) {
+        delegate?.cameraSession(self, didFail: error)
+    }
+}
+
+@MainActor
+private final class FakeCameraTimeoutScheduler: CameraCaptureTimeoutScheduling {
+    private final class Token: CameraCaptureScheduledTask {
+        var cancelled = false
+        func cancel() {
+            cancelled = true
+        }
+    }
+
+    var delays: [TimeInterval] = []
+    private var lastToken: Token?
+    private var lastHandler: (@MainActor () -> Void)?
+
+    var lastTokenCancelled: Bool {
+        lastToken?.cancelled ?? false
+    }
+
+    func scheduleTimeout(after delay: TimeInterval, handler: @escaping @MainActor () -> Void) -> CameraCaptureScheduledTask {
+        delays.append(delay)
+        lastHandler = handler
+        let token = Token()
+        lastToken = token
+        return token
+    }
+
+    func fire() {
+        lastHandler?()
+    }
+}
+
+@MainActor
 final class PhotoCaptureTests: XCTestCase {
     private var home: URL!
     private var capturesDirectory: URL!
@@ -140,13 +237,12 @@ final class PhotoCaptureTests: XCTestCase {
     private var defaultsSuiteName: String!
     private var preferences: AppPreferences!
     private var historyStore: CaptureHistoryStore!
-    private var pasteboard: NSPasteboard!
     private var clipboardPasteboard: NSPasteboard!
     private var clipboardService: ClipboardService!
     private var notifications: SpyCaptureNotifications!
     private var ocrService: StubTextRecognitionService!
     private var coordinator: CaptureCoordinator!
-    private var requestor: PhotoImportRequestor!
+    private var decoder: PhotoDecoder!
 
     override func setUpWithError() throws {
         try super.setUpWithError()
@@ -173,13 +269,12 @@ final class PhotoCaptureTests: XCTestCase {
         preferences.storeExtractedTextInHistory = true
 
         historyStore = CaptureHistoryStore()
-        pasteboard = NSPasteboard(name: NSPasteboard.Name("PhotoCaptureTests-input-\(UUID().uuidString)"))
-        pasteboard.clearContents()
         clipboardPasteboard = NSPasteboard(name: NSPasteboard.Name("PhotoCaptureTests-output-\(UUID().uuidString)"))
         clipboardPasteboard.clearContents()
         clipboardService = ClipboardService(pasteboard: clipboardPasteboard)
         notifications = SpyCaptureNotifications()
         ocrService = StubTextRecognitionService()
+        decoder = PhotoDecoder()
         coordinator = CaptureCoordinator(
             preferences: preferences,
             historyStore: historyStore,
@@ -190,10 +285,6 @@ final class PhotoCaptureTests: XCTestCase {
             uploadService: RcloneUploadService(validator: RcloneConfigValidator()),
             notificationService: notifications,
             permissionService: DeniedScreenRecordingPermission()
-        )
-        requestor = PhotoImportRequestor(
-            coordinator: coordinator,
-            importService: PhotoImportService()
         )
     }
 
@@ -249,35 +340,8 @@ final class PhotoCaptureTests: XCTestCase {
         return data as Data
     }
 
-    private func makeMultiPageTIFFData(pageCount: Int) throws -> Data {
-        let data = NSMutableData()
-        let destination = try XCTUnwrap(
-            CGImageDestinationCreateWithData(data, UTType.tiff.identifier as CFString, pageCount, nil)
-        )
-        for _ in 0..<pageCount {
-            CGImageDestinationAddImage(destination, makeRawImage(), nil)
-        }
-        XCTAssertTrue(CGImageDestinationFinalize(destination))
-        return data as Data
-    }
-
-    private func makePDFData(pageCount: Int) throws -> Data {
-        let data = NSMutableData()
-        let consumer = try XCTUnwrap(CGDataConsumer(data: data))
-        var mediaBox = CGRect(x: 0, y: 0, width: 120, height: 90)
-        let context = try XCTUnwrap(CGContext(consumer: consumer, mediaBox: &mediaBox, nil))
-        let image = makeRawImage()
-        for _ in 0..<pageCount {
-            context.beginPDFPage(nil)
-            context.draw(image, in: mediaBox)
-            context.endPDFPage()
-        }
-        context.closePDF()
-        return data as Data
-    }
-
     private func makeAppState(
-        cameraChooser: CameraChooserPresenting,
+        cameraPresenter: CameraCapturePresenting,
         permissionService: ScreenRecordingPermissionProviding,
         captureService: ScreenCapturing
     ) -> AppState {
@@ -304,7 +368,35 @@ final class PhotoCaptureTests: XCTestCase {
             autoTypeController: AutoTypeController(clipboardService: clipboardService),
             launchedAtLogin: false,
             permissionService: permissionService,
-            cameraChooser: cameraChooser
+            cameraPresenter: cameraPresenter
+        )
+    }
+
+    private func makeCameraWindow(
+        session: FakeCameraCaptureSession,
+        permission: FakeCameraPermissionService,
+        scheduler: FakeCameraTimeoutScheduler,
+        coordinator: CaptureCoordinator? = nil
+    ) -> CameraCaptureWindowController {
+        let targetCoordinator = coordinator ?? self.coordinator!
+        let decoder = self.decoder!
+        return CameraCaptureWindowController(
+            preferences: preferences,
+            permissionService: permission,
+            session: session,
+            scheduler: scheduler,
+            onPhotoCaptured: { [weak targetCoordinator] data in
+                guard let targetCoordinator else { return }
+                Task { @MainActor in
+                    await targetCoordinator.capturePhoto(data: data, decoder: decoder)
+                }
+            },
+            onCaptureFailed: { [weak targetCoordinator] error in
+                guard let targetCoordinator else { return }
+                Task { @MainActor in
+                    await targetCoordinator.capturePhotoFailed(error: error)
+                }
+            }
         )
     }
 
@@ -353,12 +445,7 @@ final class PhotoCaptureTests: XCTestCase {
         XCTAssertGreaterThan(colors.bottom.2, 180, "bottom should be blue, got \(colors.bottom)", file: file, line: line)
     }
 
-    private func selectAndWaitForRecord(
-        from pasteboard: NSPasteboard,
-        expectedCount: Int,
-        file: StaticString = #filePath,
-        line: UInt = #line
-    ) async {
+    private func waitForCaptureRecord(expectedCount: Int = 1, timeout: TimeInterval = 5) async {
         let expectation = expectation(description: "capture record \(expectedCount)")
         var cancellable: AnyCancellable?
         cancellable = historyStore.$records
@@ -367,104 +454,29 @@ final class PhotoCaptureTests: XCTestCase {
                     expectation.fulfill()
                 }
             }
-
-        let handled = requestor.readSelection(from: pasteboard)
-        guard handled else {
-            cancellable?.cancel()
-            XCTFail("readSelection declined a supported image pasteboard", file: file, line: line)
-            return
-        }
-        await fulfillment(of: [expectation], timeout: 5)
+        await fulfillment(of: [expectation], timeout: timeout)
         cancellable?.cancel()
     }
 
-    func testReadSelectionAcceptsImageOnPrivatePasteboardAndProcessesCapture() async throws {
-        let imageData = try makeImageData(type: .png)
-        XCTAssertTrue(pasteboard.setData(imageData, forType: .png))
-
-        await selectAndWaitForRecord(from: pasteboard, expectedCount: 1)
-
-        let record = try XCTUnwrap(historyStore.records.first)
-        XCTAssertEqual(historyStore.records.count, 1)
-        XCTAssertEqual(record.uploadStatus, .skipped)
-        XCTAssertEqual(record.captureMode, .camera)
-        XCTAssertTrue(record.imagePath.hasPrefix(capturesDirectory.path))
-        XCTAssertTrue(FileManager.default.fileExists(atPath: record.imagePath))
-        let thumbnailPath = try XCTUnwrap(record.thumbnailPath)
-        XCTAssertTrue(FileManager.default.fileExists(atPath: thumbnailPath))
-        XCTAssertEqual(notifications.savedPaths, [record.imagePath])
-        XCTAssertEqual(try storedFiles().count, 2)
-        XCTAssertTrue(clipboardPasteboard.canReadItem(withDataConformingToTypes: NSImage.imageTypes))
-        XCTAssertNotNil(NSImage(pasteboard: clipboardPasteboard))
-    }
-
-    func testFileURLPhotoIsSecuredBeforeReadSelectionReturns() async throws {
-        let sourceURL = home.deletingLastPathComponent().appendingPathComponent("incoming-photo.jpg")
-        let imageData = try makeImageData(type: .jpeg)
-        try imageData.write(to: sourceURL)
-        pasteboard.clearContents()
-        XCTAssertTrue(pasteboard.writeObjects([sourceURL as NSURL]))
-
-        let expectation = expectation(description: "capture record added")
-        var cancellable: AnyCancellable?
-        cancellable = historyStore.$records
-            .dropFirst()
-            .sink { records in
-                if records.count == 1 {
-                    expectation.fulfill()
-                }
-            }
-
-        XCTAssertTrue(requestor.readSelection(from: pasteboard))
-        try FileManager.default.removeItem(at: sourceURL)
-        await fulfillment(of: [expectation], timeout: 5)
-        cancellable?.cancel()
-
-        let record = try XCTUnwrap(historyStore.records.first)
-        XCTAssertNotEqual(record.imagePath, "Capture failed")
-        XCTAssertEqual(record.uploadStatus, .skipped)
-        XCTAssertTrue(FileManager.default.fileExists(atPath: record.imagePath))
-        let savedImage = try XCTUnwrap(NSImage(contentsOfFile: record.imagePath))
-        XCTAssertEqual(try pixelSize(of: savedImage).width, 40)
-        XCTAssertEqual(try pixelSize(of: savedImage).height, 30)
-    }
-
-    func testPhotoIsHandledAsCameraCaptureRegardlessOfModeAtDelivery() async throws {
-        preferences.clipboardMode = .ocrText
-        let imageData = try makeImageData(type: .png)
-        XCTAssertTrue(pasteboard.setData(imageData, forType: .png))
-
-        await selectAndWaitForRecord(from: pasteboard, expectedCount: 1)
-
-        let record = try XCTUnwrap(historyStore.records.first)
-        XCTAssertEqual(record.captureMode, .camera)
-        XCTAssertNil(record.extractedText)
-        XCTAssertNil(ocrService.receivedPixelSize)
-        XCTAssertTrue(clipboardPasteboard.canReadItem(withDataConformingToTypes: NSImage.imageTypes))
-        XCTAssertNil(clipboardPasteboard.string(forType: .string))
-
-        let annotationCoordinator = AnnotationCoordinator(
-            historyStore: historyStore,
-            exportService: AnnotationExportService(clipboardService: clipboardService)
+    private func startModelWithFrame(
+        session: FakeCameraCaptureSession,
+        permission: FakeCameraPermissionService,
+        scheduler: FakeCameraTimeoutScheduler? = nil,
+        devices: [CameraDeviceInfo] = [CameraDeviceInfo(id: "iphone", name: "iPhone Camera", isContinuityCamera: true)]
+    ) -> CameraCaptureController {
+        let model = CameraCaptureController(
+            session: session,
+            permissionService: permission,
+            preferences: preferences,
+            scheduler: scheduler ?? FakeCameraTimeoutScheduler()
         )
-        annotationCoordinator.refreshAvailability()
-        guard case .ready = annotationCoordinator.availability else {
-            return XCTFail("Expected the photo to be eligible for annotation regardless of delivery mode")
-        }
+        model.start()
+        session.pushDevices(devices)
+        session.setFramesFlowing(true)
+        return model
     }
 
-    func testPhotoImportWorksWithoutScreenRecordingPermission() async throws {
-        let imageData = try makeImageData(type: .png)
-        XCTAssertTrue(pasteboard.setData(imageData, forType: .png))
-
-        await selectAndWaitForRecord(from: pasteboard, expectedCount: 1)
-
-        XCTAssertEqual(historyStore.records.count, 1)
-        let record = try XCTUnwrap(historyStore.records.first)
-        XCTAssertNotEqual(record.imagePath, "Capture failed")
-        XCTAssertEqual(record.uploadStatus, .skipped)
-        XCTAssertTrue(FileManager.default.fileExists(atPath: record.imagePath))
-    }
+    // MARK: - Screen capture behaviour
 
     func testScreenCaptureUsesClipboardModeActiveWhenCaptureStarted() async throws {
         preferences.clipboardMode = .image
@@ -504,106 +516,8 @@ final class PhotoCaptureTests: XCTestCase {
         XCTAssertTrue(try storedFiles().isEmpty)
     }
 
-    func testNonDefaultEXIFOrientationIsSavedThumbnailClipboardAndAnnotationUpright() async throws {
-        let formats: [(UTType, NSPasteboard.PasteboardType)] = [
-            (.jpeg, NSPasteboard.PasteboardType(UTType.jpeg.identifier)),
-            (.heic, NSPasteboard.PasteboardType(UTType.heic.identifier)),
-            (.tiff, NSPasteboard.PasteboardType(UTType.tiff.identifier))
-        ]
+    // MARK: - Mode and window presentation
 
-        for (index, format) in formats.enumerated() {
-            let data = try makeImageData(type: format.0, orientation: 6)
-            pasteboard.clearContents()
-            XCTAssertTrue(pasteboard.setData(data, forType: format.1))
-
-            await selectAndWaitForRecord(from: pasteboard, expectedCount: index + 1)
-
-            XCTAssertEqual(historyStore.records.count, index + 1)
-            let record = try XCTUnwrap(historyStore.records.first)
-            XCTAssertEqual(record.captureMode, .camera)
-
-            let savedImage = try XCTUnwrap(NSImage(contentsOfFile: record.imagePath))
-            try assertUprightPortrait(savedImage)
-
-            let thumbnailPath = try XCTUnwrap(record.thumbnailPath)
-            let thumbnail = try XCTUnwrap(NSImage(contentsOfFile: thumbnailPath))
-            let thumbnailSize = try pixelSize(of: thumbnail)
-            XCTAssertLessThan(thumbnailSize.width, thumbnailSize.height)
-
-            let clipboardImage = try XCTUnwrap(NSImage(pasteboard: clipboardPasteboard))
-            try assertUprightPortrait(clipboardImage)
-        }
-
-        let annotationCoordinator = AnnotationCoordinator(
-            historyStore: historyStore,
-            exportService: AnnotationExportService(clipboardService: clipboardService)
-        )
-        annotationCoordinator.refreshAvailability()
-        guard case .ready = annotationCoordinator.availability else {
-            return XCTFail("Expected the imported photo to be available for annotation")
-        }
-    }
-
-    func testOrientedPhotoIsUprightAsCameraImageEvenWhenOCRModeIsActive() async throws {
-        preferences.clipboardMode = .ocrText
-        let data = try makeImageData(type: .jpeg, orientation: 6)
-        XCTAssertTrue(pasteboard.setData(data, forType: NSPasteboard.PasteboardType(UTType.jpeg.identifier)))
-
-        await selectAndWaitForRecord(from: pasteboard, expectedCount: 1)
-
-        XCTAssertNil(ocrService.receivedPixelSize)
-        XCTAssertNil(clipboardPasteboard.string(forType: .string))
-        let record = try XCTUnwrap(historyStore.records.first)
-        XCTAssertNil(record.extractedText)
-        XCTAssertEqual(record.captureMode, .camera)
-        let savedImage = try XCTUnwrap(NSImage(contentsOfFile: record.imagePath))
-        try assertUprightPortrait(savedImage)
-        let clipboardImage = try XCTUnwrap(NSImage(pasteboard: clipboardPasteboard))
-        try assertUprightPortrait(clipboardImage)
-    }
-
-    func testUnreadableImageDataProducesFailedRecord() async throws {
-        XCTAssertTrue(pasteboard.setData(Data("not an image".utf8), forType: .png))
-
-        await selectAndWaitForRecord(from: pasteboard, expectedCount: 1)
-
-        let record = try XCTUnwrap(historyStore.records.first)
-        XCTAssertEqual(record.imagePath, "Capture failed")
-        XCTAssertEqual(record.uploadStatus, .failed)
-        XCTAssertNotNil(record.errorMessage)
-        XCTAssertEqual(record.errorMessage, "The imported photo could not be read.")
-        XCTAssertTrue(try storedFiles().isEmpty)
-        XCTAssertTrue(notifications.savedPaths.isEmpty)
-        XCTAssertFalse(clipboardPasteboard.canReadItem(withDataConformingToTypes: NSImage.imageTypes))
-    }
-
-    func testAppDelegateRoutesImageRequestToInstalledRequestorAndDeclinesText() {
-        let delegate = AppDelegate()
-        delegate.installPhotoImportRequestor(requestor)
-
-        XCTAssertTrue(delegate.validRequestor(forSendType: nil, returnType: .png) as AnyObject? === requestor)
-        XCTAssertTrue(delegate.validRequestor(forSendType: nil, returnType: NSPasteboard.PasteboardType("public.heic")) as AnyObject? === requestor)
-        XCTAssertTrue(delegate.validRequestor(forSendType: nil, returnType: PhotoImportService.legacyTIFFType) as AnyObject? === requestor)
-        XCTAssertNil(delegate.validRequestor(forSendType: nil, returnType: .string))
-        XCTAssertNil(delegate.validRequestor(forSendType: nil, returnType: .fileURL))
-    }
-
-    func testUnsupportedTypesAreDeclined() async throws {
-        XCTAssertNil(requestor.validRequestor(forSendType: nil, returnType: .string))
-        XCTAssertNil(requestor.validRequestor(forSendType: nil, returnType: nil))
-        XCTAssertNil(requestor.validRequestor(forSendType: nil, returnType: .fileURL))
-        XCTAssertNotNil(requestor.validRequestor(forSendType: nil, returnType: .png))
-        XCTAssertNotNil(requestor.validRequestor(forSendType: nil, returnType: NSPasteboard.PasteboardType("public.heic")))
-        XCTAssertNotNil(requestor.validRequestor(forSendType: nil, returnType: .tiff))
-        XCTAssertNotNil(requestor.validRequestor(forSendType: nil, returnType: .pdf))
-        XCTAssertNotNil(requestor.validRequestor(forSendType: nil, returnType: PhotoImportService.legacyTIFFType))
-
-        pasteboard.clearContents()
-        XCTAssertTrue(pasteboard.setString("plain text", forType: .string))
-        XCTAssertFalse(requestor.readSelection(from: pasteboard))
-        XCTAssertTrue(historyStore.records.isEmpty)
-        XCTAssertTrue(try storedFiles().isEmpty)
-    }
     func testCaptureModeCyclesThroughAllThreeModes() {
         var mode = CaptureClipboardMode.ocrText
         mode.cycle()
@@ -622,19 +536,21 @@ final class PhotoCaptureTests: XCTestCase {
         XCTAssertEqual(preferences.clipboardMode, .ocrText)
     }
 
-    func testCameraModeMenuCaptureOpensChooserWithoutScreenCaptureWithAndWithoutPermission() throws {
-        let permissions: [ScreenRecordingPermissionProviding] = [
+    func testEveryCameraModeTriggerPresentsSingleWindowAndNeverStartsScreenCapture() throws {
+        let screenPermissions: [ScreenRecordingPermissionProviding] = [
             DeniedScreenRecordingPermission(),
             GrantedScreenRecordingPermission()
         ]
 
-        for permission in permissions {
+        for screenPermission in screenPermissions {
             preferences.clipboardMode = .camera
-            let chooser = SpyCameraChooser()
+            let session = FakeCameraCaptureSession()
+            let permission = FakeCameraPermissionService(status: .authorized)
+            let controller = makeCameraWindow(session: session, permission: permission, scheduler: FakeCameraTimeoutScheduler())
             let captureService = CountingScreenCaptureService()
             let appState = makeAppState(
-                cameraChooser: chooser,
-                permissionService: permission,
+                cameraPresenter: controller,
+                permissionService: screenPermission,
                 captureService: captureService
             )
 
@@ -643,34 +559,493 @@ final class PhotoCaptureTests: XCTestCase {
             appState.captureRegion()
             appState.captureFullScreen()
 
-            XCTAssertEqual(chooser.presentCount, 4)
+            XCTAssertEqual(session.startCount, 1)
+            XCTAssertEqual(permission.requestCount, 0)
             XCTAssertEqual(captureService.captureCount, 0)
             XCTAssertTrue(historyStore.records.isEmpty)
             XCTAssertTrue(try storedFiles().isEmpty)
+            XCTAssertTrue(controller.window?.isVisible == true)
+            let visibleCameraWindows = NSApp.windows.filter { $0.title == "Pictora Camera" && $0.isVisible }
+            XCTAssertEqual(visibleCameraWindows.count, 1)
+
+            appState.shutdownCameraCapture()
+            XCTAssertEqual(session.stopCount, 1)
+            XCTAssertFalse(controller.window?.isVisible == true)
         }
     }
 
-    func testCameraChooserMenuOffersOnlySystemContinuityCameraItem() throws {
-        let menu = MenuCameraChooser().makeMenu()
-        XCTAssertEqual(menu.items.count, 1)
-        let item = try XCTUnwrap(menu.items.first)
-        XCTAssertEqual(item.identifier, NSMenuItem.importFromDeviceIdentifier)
-        XCTAssertNil(item.action)
-        XCTAssertNil(item.target)
+    // MARK: - Camera permission
+
+    func testCameraPermissionAlreadyGrantedStartsCameraWithoutRequesting() {
+        let session = FakeCameraCaptureSession()
+        let permission = FakeCameraPermissionService(status: .authorized)
+        let model = CameraCaptureController(
+            session: session,
+            permissionService: permission,
+            preferences: preferences,
+            scheduler: FakeCameraTimeoutScheduler()
+        )
+
+        XCTAssertEqual(permission.requestCount, 0)
+        XCTAssertEqual(session.startCount, 0)
+        model.start()
+
+        XCTAssertEqual(permission.requestCount, 0)
+        XCTAssertEqual(session.startCount, 1)
+        XCTAssertEqual(model.permissionState, .authorized)
+        model.cancel()
+        XCTAssertEqual(session.stopCount, 1)
     }
 
-    func testCameraModePhotoIsCopiedAsImageAndEligibleForAnnotation() async throws {
+    func testCameraPermissionRequestedOnlyWhenCameraModeFirstUsed() {
+        let session = FakeCameraCaptureSession()
+        let permission = FakeCameraPermissionService(status: .notDetermined)
+        let controller = makeCameraWindow(session: session, permission: permission, scheduler: FakeCameraTimeoutScheduler())
+
+        XCTAssertEqual(permission.requestCount, 0)
+        XCTAssertEqual(session.startCount, 0)
+
+        controller.present()
+        XCTAssertEqual(permission.requestCount, 1)
+        XCTAssertEqual(session.startCount, 0)
+        XCTAssertEqual(controller.model.permissionState, .requesting)
+        XCTAssertFalse(controller.model.canCapture)
+
+        controller.present()
+        XCTAssertEqual(permission.requestCount, 1)
+        XCTAssertEqual(session.startCount, 0)
+
+        permission.completeRequest(granted: true)
+        XCTAssertEqual(controller.model.permissionState, .authorized)
+        XCTAssertEqual(session.startCount, 1)
+
+        controller.shutdown()
+        XCTAssertEqual(session.stopCount, 1)
+
+        controller.present()
+        XCTAssertEqual(permission.requestCount, 1)
+        XCTAssertEqual(session.startCount, 2)
+        controller.shutdown()
+    }
+
+    func testCameraPermissionRequestDeniedDoesNotStartCamera() {
+        let session = FakeCameraCaptureSession()
+        let permission = FakeCameraPermissionService(status: .notDetermined)
+        let model = CameraCaptureController(
+            session: session,
+            permissionService: permission,
+            preferences: preferences,
+            scheduler: FakeCameraTimeoutScheduler()
+        )
+
+        model.start()
+        XCTAssertEqual(permission.requestCount, 1)
+        permission.completeRequest(granted: false)
+
+        XCTAssertEqual(model.permissionState, .denied)
+        XCTAssertEqual(session.startCount, 0)
+        XCTAssertFalse(model.canCapture)
+        XCTAssertTrue(model.statusMessage?.contains("denied") == true)
+        model.cancel()
+        XCTAssertEqual(session.stopCount, 0)
+    }
+
+    func testCameraPermissionDeniedAndRestrictedShowMessageAndOfferSettings() {
+        let statuses: [(CameraAuthorizationStatus, CameraCapturePermissionState)] = [
+            (.denied, .denied),
+            (.restricted, .restricted)
+        ]
+
+        for (status, expectedState) in statuses {
+            let session = FakeCameraCaptureSession()
+            let permission = FakeCameraPermissionService(status: status)
+            let model = CameraCaptureController(
+                session: session,
+                permissionService: permission,
+                preferences: preferences,
+                scheduler: FakeCameraTimeoutScheduler()
+            )
+
+            model.start()
+            XCTAssertEqual(model.permissionState, expectedState)
+            XCTAssertEqual(permission.requestCount, 0)
+            XCTAssertEqual(session.startCount, 0)
+            XCTAssertFalse(model.canCapture)
+            XCTAssertNotNil(model.statusMessage)
+
+            model.openSystemSettings()
+            XCTAssertEqual(permission.openSystemSettingsCount, 1)
+            model.cancel()
+            XCTAssertEqual(session.stopCount, 0)
+        }
+    }
+
+    func testCameraPermissionCheckAgainStartsCameraAfterGrant() {
+        let session = FakeCameraCaptureSession()
+        let permission = FakeCameraPermissionService(status: .denied)
+        let model = CameraCaptureController(
+            session: session,
+            permissionService: permission,
+            preferences: preferences,
+            scheduler: FakeCameraTimeoutScheduler()
+        )
+
+        model.start()
+        XCTAssertEqual(model.permissionState, .denied)
+        XCTAssertEqual(session.startCount, 0)
+
+        permission.status = .authorized
+        model.checkPermissionAgain()
+        XCTAssertEqual(model.permissionState, .authorized)
+        XCTAssertEqual(session.startCount, 1)
+        model.cancel()
+    }
+
+    // MARK: - Device choice, late arrival and disconnection
+
+    func testCameraPreselectsLastUsedThenContinuityThenDefaultAndRemembersChoice() {
+        let devices = [
+            CameraDeviceInfo(id: "facetime", name: "FaceTime HD Camera", isContinuityCamera: false),
+            CameraDeviceInfo(id: "iphone", name: "iPhone Camera", isContinuityCamera: true),
+            CameraDeviceInfo(id: "obs", name: "OBS Virtual Camera", isContinuityCamera: false)
+        ]
+
+        preferences.lastUsedCameraID = "obs"
+        let lastUsedSession = FakeCameraCaptureSession()
+        let lastUsedPermission = FakeCameraPermissionService(status: .authorized)
+        let lastUsedModel = startModelWithFrame(
+            session: lastUsedSession,
+            permission: lastUsedPermission,
+            devices: devices
+        )
+        XCTAssertEqual(lastUsedModel.selectedDeviceID, "obs")
+        XCTAssertEqual(lastUsedSession.selectedDeviceIDs, ["obs"])
+
+        lastUsedModel.selectDevice(id: "iphone")
+        XCTAssertEqual(preferences.lastUsedCameraID, "iphone")
+        XCTAssertEqual(lastUsedSession.selectedDeviceIDs, ["obs", "iphone"])
+        XCTAssertFalse(lastUsedModel.isFramesFlowing)
+        XCTAssertFalse(lastUsedModel.canCapture)
+        lastUsedModel.cancel()
+
+        let rememberedSession = FakeCameraCaptureSession()
+        let rememberedModel = startModelWithFrame(
+            session: rememberedSession,
+            permission: FakeCameraPermissionService(status: .authorized),
+            devices: devices
+        )
+        XCTAssertEqual(rememberedModel.selectedDeviceID, "iphone")
+        XCTAssertEqual(rememberedSession.selectedDeviceIDs, ["iphone"])
+        rememberedModel.cancel()
+
+        preferences.lastUsedCameraID = nil
+        let continuitySession = FakeCameraCaptureSession()
+        let continuityModel = startModelWithFrame(
+            session: continuitySession,
+            permission: FakeCameraPermissionService(status: .authorized),
+            devices: devices
+        )
+        XCTAssertEqual(continuityModel.selectedDeviceID, "iphone")
+        XCTAssertEqual(continuitySession.selectedDeviceIDs, ["iphone"])
+        continuityModel.cancel()
+
+        let defaultSession = FakeCameraCaptureSession()
+        let defaultModel = startModelWithFrame(
+            session: defaultSession,
+            permission: FakeCameraPermissionService(status: .authorized),
+            devices: Array(devices.prefix(1))
+        )
+        XCTAssertEqual(defaultModel.selectedDeviceID, "facetime")
+        XCTAssertEqual(defaultSession.selectedDeviceIDs, ["facetime"])
+        defaultModel.cancel()
+    }
+
+    func testLateArrivingCameraUpdatesListAndAutoSelectsWhenNoDeviceWasPresent() {
+        let session = FakeCameraCaptureSession()
+        let model = CameraCaptureController(
+            session: session,
+            permissionService: FakeCameraPermissionService(status: .authorized),
+            preferences: preferences,
+            scheduler: FakeCameraTimeoutScheduler()
+        )
+        model.start()
+        session.pushDevices([])
+        XCTAssertTrue(model.devices.isEmpty)
+        XCTAssertNil(model.selectedDeviceID)
+        XCTAssertFalse(model.canCapture)
+        XCTAssertTrue(model.statusMessage?.contains("No cameras") == true)
+
+        let iphone = CameraDeviceInfo(id: "iphone", name: "iPhone Camera", isContinuityCamera: true)
+        session.pushDevices([iphone])
+        XCTAssertEqual(model.devices, [iphone])
+        XCTAssertEqual(model.selectedDeviceID, "iphone")
+        XCTAssertEqual(session.selectedDeviceIDs, ["iphone"])
+        XCTAssertFalse(model.canCapture)
+
+        let faceTime = CameraDeviceInfo(id: "facetime", name: "FaceTime HD Camera", isContinuityCamera: false)
+        session.pushDevices([iphone, faceTime])
+        XCTAssertEqual(model.devices, [iphone, faceTime])
+        XCTAssertEqual(model.selectedDeviceID, "iphone")
+
+        session.setFramesFlowing(true)
+        XCTAssertTrue(model.canCapture)
+        model.cancel()
+
+        let fallbackSession = FakeCameraCaptureSession()
+        let fallbackModel = startModelWithFrame(
+            session: fallbackSession,
+            permission: FakeCameraPermissionService(status: .authorized),
+            devices: [faceTime]
+        )
+        XCTAssertEqual(fallbackModel.selectedDeviceID, "facetime")
+        fallbackSession.pushDevices([faceTime, iphone])
+        XCTAssertEqual(fallbackModel.devices, [faceTime, iphone])
+        XCTAssertEqual(fallbackModel.selectedDeviceID, "iphone")
+        XCTAssertEqual(fallbackSession.selectedDeviceIDs, ["facetime", "iphone"])
+        XCTAssertFalse(fallbackModel.canCapture)
+        fallbackModel.cancel()
+    }
+
+    func testCameraDisconnectionUpdatesListAndFallsBackUntilFramesFlow() {
+        preferences.lastUsedCameraID = "iphone"
+        let iphone = CameraDeviceInfo(id: "iphone", name: "iPhone Camera", isContinuityCamera: true)
+        let faceTime = CameraDeviceInfo(id: "facetime", name: "FaceTime HD Camera", isContinuityCamera: false)
+        let session = FakeCameraCaptureSession()
+        let model = startModelWithFrame(
+            session: session,
+            permission: FakeCameraPermissionService(status: .authorized),
+            devices: [faceTime, iphone]
+        )
+        XCTAssertEqual(model.selectedDeviceID, "iphone")
+        XCTAssertTrue(model.canCapture)
+
+        session.setFramesFlowing(false)
+        session.pushDevices([faceTime])
+        XCTAssertEqual(model.devices, [faceTime])
+        XCTAssertEqual(model.selectedDeviceID, "facetime")
+        XCTAssertEqual(session.selectedDeviceIDs, ["iphone", "facetime"])
+        XCTAssertFalse(model.canCapture)
+
+        session.setFramesFlowing(true)
+        XCTAssertTrue(model.canCapture)
+
+        session.setFramesFlowing(false)
+        session.pushDevices([])
+        XCTAssertTrue(model.devices.isEmpty)
+        XCTAssertNil(model.selectedDeviceID)
+        XCTAssertFalse(model.canCapture)
+        XCTAssertTrue(model.statusMessage?.contains("No cameras") == true)
+        model.cancel()
+    }
+
+    // MARK: - Capture timing, return key, cancellation and failure
+
+    func testCaptureBlockedUntilFramesFlow() throws {
+        let session = FakeCameraCaptureSession()
+        let model = CameraCaptureController(
+            session: session,
+            permissionService: FakeCameraPermissionService(status: .authorized),
+            preferences: preferences,
+            scheduler: FakeCameraTimeoutScheduler()
+        )
+        model.start()
+        session.pushDevices([CameraDeviceInfo(id: "iphone", name: "iPhone Camera", isContinuityCamera: true)])
+        XCTAssertEqual(model.selectedDeviceID, "iphone")
+        XCTAssertFalse(model.isFramesFlowing)
+        XCTAssertFalse(model.canCapture)
+
+        model.capture()
+        XCTAssertEqual(session.captureCount, 0)
+
+        session.setFramesFlowing(true)
+        XCTAssertTrue(model.canCapture)
+        let captureData = try makeImageData(type: .jpeg)
+        model.capture()
+        XCTAssertEqual(session.captureCount, 1)
+        session.completeCapture(data: captureData)
+        XCTAssertEqual(session.stopCount, 1)
+    }
+
+    func testRepeatedReturnTakesSinglePhotoAndDeliversIt() throws {
+        let session = FakeCameraCaptureSession()
+        let scheduler = FakeCameraTimeoutScheduler()
+        let model = startModelWithFrame(
+            session: session,
+            permission: FakeCameraPermissionService(status: .authorized),
+            scheduler: scheduler
+        )
+        var outcomes: [CameraCaptureOutcome] = []
+        model.onFinish = { outcomes.append($0) }
+
+        let photoData = try makeImageData(type: .jpeg)
+        model.capture()
+        model.capture()
+        model.capture()
+
+        XCTAssertEqual(session.captureCount, 1)
+        XCTAssertEqual(scheduler.delays, [CameraCaptureController.captureTimeout])
+        XCTAssertTrue(model.isCapturing)
+        XCTAssertFalse(model.canCapture)
+
+        session.completeCapture(data: photoData)
+        XCTAssertEqual(outcomes.count, 1)
+        guard case .photo(let returnedData) = outcomes.first else {
+            return XCTFail("Expected the captured photo data")
+        }
+        XCTAssertEqual(returnedData, photoData)
+        XCTAssertEqual(session.stopCount, 1)
+        XCTAssertEqual(scheduler.lastTokenCancelled, true)
+        XCTAssertFalse(model.canCapture)
+
+        model.capture()
+        XCTAssertEqual(session.captureCount, 1)
+        XCTAssertEqual(outcomes.count, 1)
+    }
+
+    func testCancelLeavesNoPhotoAndReleasesCamera() {
+        let session = FakeCameraCaptureSession()
+        let model = startModelWithFrame(
+            session: session,
+            permission: FakeCameraPermissionService(status: .authorized)
+        )
+        var outcomes: [CameraCaptureOutcome] = []
+        model.onFinish = { outcomes.append($0) }
+
+        model.cancel()
+        model.cancel()
+
+        XCTAssertEqual(outcomes.count, 1)
+        guard case .cancelled = outcomes[0] else {
+            return XCTFail("Expected cancellation")
+        }
+        XCTAssertEqual(session.stopCount, 1)
+        XCTAssertFalse(model.canCapture)
+        XCTAssertNil(session.delegate)
+    }
+
+    func testCaptureFailureReleasesCameraAndReportsFailure() {
+        let session = FakeCameraCaptureSession()
+        let scheduler = FakeCameraTimeoutScheduler()
+        let model = startModelWithFrame(
+            session: session,
+            permission: FakeCameraPermissionService(status: .authorized),
+            scheduler: scheduler
+        )
+        var outcomes: [CameraCaptureOutcome] = []
+        model.onFinish = { outcomes.append($0) }
+
+        model.capture()
+        session.fail(CameraCaptureError.captureUnavailable)
+        session.fail(CameraCaptureError.noCameraAvailable)
+
+        XCTAssertEqual(outcomes.count, 1)
+        guard case .failure(let error) = outcomes[0] else {
+            return XCTFail("Expected capture failure")
+        }
+        XCTAssertEqual(error.localizedDescription, CameraCaptureError.captureUnavailable.localizedDescription)
+        XCTAssertEqual(session.stopCount, 1)
+        XCTAssertEqual(scheduler.lastTokenCancelled, true)
+    }
+
+    func testCaptureTimeoutReleasesCameraReportsTimeoutAndIgnoresLatePhoto() throws {
+        let session = FakeCameraCaptureSession()
+        let scheduler = FakeCameraTimeoutScheduler()
+        let model = startModelWithFrame(
+            session: session,
+            permission: FakeCameraPermissionService(status: .authorized),
+            scheduler: scheduler
+        )
+        var outcomes: [CameraCaptureOutcome] = []
+        model.onFinish = { outcomes.append($0) }
+
+        model.capture()
+        XCTAssertEqual(scheduler.delays, [CameraCaptureController.captureTimeout])
+        scheduler.fire()
+        scheduler.fire()
+
+        XCTAssertEqual(outcomes.count, 1)
+        guard case .failure(let error) = outcomes[0] else {
+            return XCTFail("Expected timeout failure")
+        }
+        XCTAssertEqual(error.localizedDescription, CameraCaptureError.captureTimedOut.localizedDescription)
+        XCTAssertEqual(session.stopCount, 1)
+
+        session.completeCapture(data: try makeImageData(type: .jpeg))
+        XCTAssertEqual(outcomes.count, 1)
+        XCTAssertEqual(session.stopCount, 1)
+    }
+
+    func testStartupErrorShowsMessageReleasesCameraWithoutCompletion() {
+        let session = FakeCameraCaptureSession()
+        let model = CameraCaptureController(
+            session: session,
+            permissionService: FakeCameraPermissionService(status: .authorized),
+            preferences: preferences,
+            scheduler: FakeCameraTimeoutScheduler()
+        )
+        var outcomes: [CameraCaptureOutcome] = []
+        model.onFinish = { outcomes.append($0) }
+        model.start()
+        session.pushDevices([CameraDeviceInfo(id: "iphone", name: "iPhone Camera", isContinuityCamera: true)])
+
+        session.fail(CameraCaptureError.configurationFailed("The selected camera could not be added."))
+        XCTAssertTrue(outcomes.isEmpty)
+        XCTAssertEqual(model.errorMessage, "The selected camera could not be added.")
+        XCTAssertFalse(model.canCapture)
+        XCTAssertEqual(session.stopCount, 1)
+        XCTAssertNil(session.delegate)
+
+        model.cancel()
+        XCTAssertEqual(outcomes.count, 1)
+        guard case .cancelled = outcomes[0] else {
+            return XCTFail("Expected cancellation after startup error")
+        }
+        XCTAssertEqual(session.stopCount, 1)
+    }
+
+    // MARK: - Photo processing and window exits
+
+    func testCameraPhotoReachesCameraProcessingUprightAsImageRegardlessOfActiveMode() async throws {
         preferences.clipboardMode = .camera
-        let imageData = try makeImageData(type: .png)
-        XCTAssertTrue(pasteboard.setData(imageData, forType: .png))
+        let session = FakeCameraCaptureSession()
+        let permission = FakeCameraPermissionService(status: .authorized)
+        let scheduler = FakeCameraTimeoutScheduler()
+        let controller = makeCameraWindow(session: session, permission: permission, scheduler: scheduler)
+        let captureService = CountingScreenCaptureService()
+        let appState = makeAppState(
+            cameraPresenter: controller,
+            permissionService: DeniedScreenRecordingPermission(),
+            captureService: captureService
+        )
 
-        await selectAndWaitForRecord(from: pasteboard, expectedCount: 1)
+        appState.performMenuCapture(kind: .fullScreen)
+        session.pushDevices([CameraDeviceInfo(id: "iphone", name: "iPhone Camera", isContinuityCamera: true)])
+        session.setFramesFlowing(true)
+        XCTAssertEqual(captureService.captureCount, 0)
+        XCTAssertTrue(controller.model.canCapture)
 
+        preferences.clipboardMode = .ocrText
+        let orientedData = try makeImageData(type: .jpeg, orientation: 6)
+        controller.model.capture()
+        session.completeCapture(data: orientedData)
+        await waitForCaptureRecord()
+
+        XCTAssertEqual(historyStore.records.count, 1)
         let record = try XCTUnwrap(historyStore.records.first)
         XCTAssertEqual(record.captureMode, .camera)
-        XCTAssertEqual(record.uploadStatus, .skipped)
+        XCTAssertNil(record.extractedText)
+        XCTAssertNil(ocrService.receivedPixelSize)
         XCTAssertTrue(FileManager.default.fileExists(atPath: record.imagePath))
-        XCTAssertTrue(clipboardPasteboard.canReadItem(withDataConformingToTypes: NSImage.imageTypes))
+        let thumbnailPath = try XCTUnwrap(record.thumbnailPath)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: thumbnailPath))
+
+        let savedImage = try XCTUnwrap(NSImage(contentsOfFile: record.imagePath))
+        try assertUprightPortrait(savedImage)
+        let thumbnail = try XCTUnwrap(NSImage(contentsOfFile: thumbnailPath))
+        let thumbnailSize = try pixelSize(of: thumbnail)
+        XCTAssertLessThan(thumbnailSize.width, thumbnailSize.height)
+        let clipboardImage = try XCTUnwrap(NSImage(pasteboard: clipboardPasteboard))
+        try assertUprightPortrait(clipboardImage)
         XCTAssertNil(clipboardPasteboard.string(forType: .string))
 
         let annotationCoordinator = AnnotationCoordinator(
@@ -681,63 +1056,109 @@ final class PhotoCaptureTests: XCTestCase {
         guard case .ready = annotationCoordinator.availability else {
             return XCTFail("Expected the camera photo to be eligible for annotation")
         }
+
+        XCTAssertEqual(session.stopCount, 1)
+        XCTAssertEqual(scheduler.lastTokenCancelled, true)
+        XCTAssertFalse(controller.window?.isVisible == true)
+        XCTAssertEqual(captureService.captureCount, 0)
     }
 
-    func testMultiImageHEICPhotoUsesPrimaryImageInsteadOfBeingRejectedAsScan() async throws {
+    func testCameraCaptureFailureProducesFailedRecordAndClosesWindow() async throws {
+        let session = FakeCameraCaptureSession()
+        let permission = FakeCameraPermissionService(status: .authorized)
+        let controller = makeCameraWindow(session: session, permission: permission, scheduler: FakeCameraTimeoutScheduler())
+        controller.present()
+        session.pushDevices([CameraDeviceInfo(id: "iphone", name: "iPhone Camera", isContinuityCamera: true)])
+        session.setFramesFlowing(true)
+
+        controller.model.capture()
+        session.fail(CameraCaptureError.captureUnavailable)
+        await waitForCaptureRecord()
+
+        let record = try XCTUnwrap(historyStore.records.first)
+        XCTAssertEqual(record.imagePath, "Capture failed")
+        XCTAssertEqual(record.uploadStatus, .failed)
+        XCTAssertEqual(record.errorMessage, CameraCaptureError.captureUnavailable.localizedDescription)
+        XCTAssertTrue(try storedFiles().isEmpty)
+        XCTAssertTrue(notifications.savedPaths.isEmpty)
+        XCTAssertFalse(clipboardPasteboard.canReadItem(withDataConformingToTypes: NSImage.imageTypes))
+        XCTAssertEqual(session.stopCount, 1)
+        XCTAssertFalse(controller.window?.isVisible == true)
+    }
+
+    func testUnreadableDeliveredPhotoProducesFailedRecord() async throws {
+        let session = FakeCameraCaptureSession()
+        let permission = FakeCameraPermissionService(status: .authorized)
+        let controller = makeCameraWindow(session: session, permission: permission, scheduler: FakeCameraTimeoutScheduler())
+        controller.present()
+        session.pushDevices([CameraDeviceInfo(id: "iphone", name: "iPhone Camera", isContinuityCamera: true)])
+        session.setFramesFlowing(true)
+
+        controller.model.capture()
+        session.completeCapture(data: Data("not an image".utf8))
+        await waitForCaptureRecord()
+
+        let record = try XCTUnwrap(historyStore.records.first)
+        XCTAssertEqual(record.imagePath, "Capture failed")
+        XCTAssertEqual(record.uploadStatus, .failed)
+        XCTAssertEqual(record.errorMessage, "The captured photo could not be read.")
+        XCTAssertTrue(try storedFiles().isEmpty)
+        XCTAssertTrue(notifications.savedPaths.isEmpty)
+        XCTAssertEqual(session.stopCount, 1)
+    }
+
+    func testClosingCameraWindowCancelsWithoutRecordAndReleasesCamera() throws {
+        let session = FakeCameraCaptureSession()
+        let permission = FakeCameraPermissionService(status: .authorized)
+        let controller = makeCameraWindow(session: session, permission: permission, scheduler: FakeCameraTimeoutScheduler())
+        controller.present()
+        session.pushDevices([CameraDeviceInfo(id: "iphone", name: "iPhone Camera", isContinuityCamera: true)])
+        session.setFramesFlowing(true)
+
+        controller.window?.close()
+
+        XCTAssertEqual(session.stopCount, 1)
+        XCTAssertFalse(controller.window?.isVisible == true)
+        XCTAssertTrue(historyStore.records.isEmpty)
+        XCTAssertTrue(try storedFiles().isEmpty)
+        controller.shutdown()
+        XCTAssertEqual(session.stopCount, 1)
+    }
+
+    func testCameraShutdownOnQuitReleasesCameraWithoutRecord() throws {
+        preferences.clipboardMode = .camera
+        let session = FakeCameraCaptureSession()
+        let permission = FakeCameraPermissionService(status: .authorized)
+        let controller = makeCameraWindow(session: session, permission: permission, scheduler: FakeCameraTimeoutScheduler())
+        let appState = makeAppState(
+            cameraPresenter: controller,
+            permissionService: DeniedScreenRecordingPermission(),
+            captureService: CountingScreenCaptureService()
+        )
+
+        appState.captureFullScreen()
+        session.pushDevices([CameraDeviceInfo(id: "iphone", name: "iPhone Camera", isContinuityCamera: true)])
+        session.setFramesFlowing(true)
+        XCTAssertEqual(session.startCount, 1)
+
+        appState.shutdownCameraCapture()
+        XCTAssertEqual(session.stopCount, 1)
+        XCTAssertFalse(controller.window?.isVisible == true)
+        XCTAssertTrue(historyStore.records.isEmpty)
+        XCTAssertTrue(try storedFiles().isEmpty)
+    }
+
+    // MARK: - Decoding
+
+    func testPhotoDecoderUsesPrimaryImageOfMultiImageHEIC() throws {
         let data = try makeMultiImageHEICData()
         let source = try XCTUnwrap(CGImageSourceCreateWithData(data as CFData, nil))
         XCTAssertEqual(CGImageSourceGetCount(source), 2)
         XCTAssertEqual(CGImageSourceGetPrimaryImageIndex(source), 0)
-        XCTAssertTrue(pasteboard.setData(data, forType: NSPasteboard.PasteboardType(UTType.heic.identifier)))
 
-        await selectAndWaitForRecord(from: pasteboard, expectedCount: 1)
-
-        let record = try XCTUnwrap(historyStore.records.first)
-        XCTAssertNotEqual(record.imagePath, "Capture failed")
-        XCTAssertEqual(record.uploadStatus, .skipped)
-        XCTAssertEqual(record.captureMode, .camera)
-        let savedImage = try XCTUnwrap(NSImage(contentsOfFile: record.imagePath))
-        XCTAssertEqual(try pixelSize(of: savedImage).width, 40)
-        XCTAssertEqual(try pixelSize(of: savedImage).height, 30)
-        let clipboardImage = try XCTUnwrap(NSImage(pasteboard: clipboardPasteboard))
-        XCTAssertEqual(try pixelSize(of: clipboardImage).width, 40)
-        XCTAssertEqual(try pixelSize(of: clipboardImage).height, 30)
+        let image = try decoder.decodeImage(data: data)
+        let size = try pixelSize(of: image)
+        XCTAssertEqual(size.width, 40)
+        XCTAssertEqual(size.height, 30)
     }
-
-    func testMultiPageTIFFProducesFailedRecordWithoutTruncation() async throws {
-        let tiffData = try makeMultiPageTIFFData(pageCount: 2)
-        XCTAssertTrue(pasteboard.setData(tiffData, forType: .tiff))
-
-        await selectAndWaitForRecord(from: pasteboard, expectedCount: 1)
-
-        let record = try XCTUnwrap(historyStore.records.first)
-        XCTAssertEqual(record.imagePath, "Capture failed")
-        XCTAssertEqual(record.uploadStatus, .failed)
-        XCTAssertEqual(
-            record.errorMessage,
-            "The imported document has 2 pages; multi-page scans are not supported."
-        )
-        XCTAssertTrue(try storedFiles().isEmpty)
-        XCTAssertTrue(notifications.savedPaths.isEmpty)
-        XCTAssertFalse(clipboardPasteboard.canReadItem(withDataConformingToTypes: NSImage.imageTypes))
-    }
-
-    func testMultiPagePDFProducesFailedRecordWithoutTruncation() async throws {
-        let pdfData = try makePDFData(pageCount: 2)
-        XCTAssertTrue(pasteboard.setData(pdfData, forType: .pdf))
-
-        await selectAndWaitForRecord(from: pasteboard, expectedCount: 1)
-
-        let record = try XCTUnwrap(historyStore.records.first)
-        XCTAssertEqual(record.imagePath, "Capture failed")
-        XCTAssertEqual(record.uploadStatus, .failed)
-        XCTAssertEqual(
-            record.errorMessage,
-            "The imported document has 2 pages; multi-page scans are not supported."
-        )
-        XCTAssertTrue(try storedFiles().isEmpty)
-        XCTAssertTrue(notifications.savedPaths.isEmpty)
-        XCTAssertFalse(clipboardPasteboard.canReadItem(withDataConformingToTypes: NSImage.imageTypes))
-    }
-
 }

@@ -31,6 +31,7 @@ struct AppConfig: Codable {
     var version: Int = 3
     var clipboardMode: CaptureClipboardMode = .ocrText
     var cameraModeEnabled: Bool = false
+    var lastUsedCameraID: String? = nil
     var launchAtLoginEnabled: Bool = false
     var startInMinimalModeWhenLaunchingAtLogin: Bool = false
     var localSaveDirectory: String = ""
@@ -52,6 +53,7 @@ struct AppConfig: Codable {
         case version
         case clipboardMode
         case cameraModeEnabled
+        case lastUsedCameraID
         case launchAtLoginEnabled
         case startInMinimalModeWhenLaunchingAtLogin
         case localSaveDirectory
@@ -78,6 +80,7 @@ struct AppConfig: Codable {
     init(
         version: Int = 3,
         clipboardMode: CaptureClipboardMode = .ocrText,
+        lastUsedCameraID: String? = nil,
         launchAtLoginEnabled: Bool = false,
         startInMinimalModeWhenLaunchingAtLogin: Bool = false,
         localSaveDirectory: String = "",
@@ -98,6 +101,7 @@ struct AppConfig: Codable {
         self.version = version
         self.clipboardMode = clipboardMode
         self.cameraModeEnabled = clipboardMode == .camera
+        self.lastUsedCameraID = lastUsedCameraID
         self.launchAtLoginEnabled = launchAtLoginEnabled
         self.startInMinimalModeWhenLaunchingAtLogin = startInMinimalModeWhenLaunchingAtLogin
         self.localSaveDirectory = localSaveDirectory
@@ -148,6 +152,7 @@ struct AppConfig: Codable {
             clipboardMode = cameraModeEnabled ? .camera : (extractModeEnabled ? .ocrText : .image)
         }
         self.cameraModeEnabled = clipboardMode == .camera
+        lastUsedCameraID = try container.decodeIfPresent(String.self, forKey: .lastUsedCameraID)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -161,6 +166,7 @@ struct AppConfig: Codable {
         } else {
             try container.encode(clipboardMode, forKey: .clipboardMode)
         }
+        try container.encodeIfPresent(lastUsedCameraID, forKey: .lastUsedCameraID)
         try container.encode(launchAtLoginEnabled, forKey: .launchAtLoginEnabled)
         try container.encode(startInMinimalModeWhenLaunchingAtLogin, forKey: .startInMinimalModeWhenLaunchingAtLogin)
         try container.encode(localSaveDirectory, forKey: .localSaveDirectory)
@@ -228,6 +234,7 @@ struct RecoveringAppConfig: Decodable {
             config.clipboardMode = cameraModeEnabled ? .camera : (extractModeEnabled ? .ocrText : .image)
         }
         config.cameraModeEnabled = config.clipboardMode == .camera
+        config.lastUsedCameraID = decode(String.self, .lastUsedCameraID)
 
         self.config = config
         self.hasInvalidFields = invalid
