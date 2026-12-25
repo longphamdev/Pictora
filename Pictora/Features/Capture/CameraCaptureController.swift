@@ -185,11 +185,19 @@ final class CameraCaptureController: ObservableObject {
     func selectDevice(id: String) {
         guard isActive, !isFinished, permissionState == .authorized, !isCapturing else { return }
         guard devices.contains(where: { $0.id == id }) else { return }
-        guard selectedDeviceID != id else { return }
+        if isSessionStarted, selectedDeviceID == id, errorMessage == nil {
+            return
+        }
         errorMessage = nil
         preferences.lastUsedCameraID = id
-        applySelection(id)
-        session.selectDevice(id: id)
+        if !isSessionStarted {
+            beginSession()
+        }
+        guard devices.contains(where: { $0.id == id }) else { return }
+        if selectedDeviceID != id {
+            applySelection(id)
+            session.selectDevice(id: id)
+        }
     }
 
     func capture() {
@@ -242,6 +250,12 @@ final class CameraCaptureController: ObservableObject {
     private func handleDevicesUpdated(_ devices: [CameraDeviceInfo]) {
         guard isActive, !isFinished else { return }
         self.devices = devices
+        if isCapturing {
+            if let selectedDeviceID, !devices.contains(where: { $0.id == selectedDeviceID }) {
+                finish(.failure(CameraCaptureError.selectedCameraDisconnected))
+            }
+            return
+        }
         let preferred = preferredDeviceID(from: devices)
         if let selectedDeviceID, selectedDeviceID == preferred,
            devices.contains(where: { $0.id == selectedDeviceID }) {
@@ -279,8 +293,8 @@ final class CameraCaptureController: ObservableObject {
             return
         }
         isCapturing = false
-        isFramesFlowing = false
         errorMessage = error.localizedDescription
+        applySelection(nil)
         releaseSession()
     }
 

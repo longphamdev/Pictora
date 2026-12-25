@@ -1,4 +1,5 @@
 import AppKit
+import AVFoundation
 import Combine
 import ImageIO
 import UniformTypeIdentifiers
@@ -1148,6 +1149,169 @@ final class PhotoCaptureTests: XCTestCase {
         XCTAssertTrue(try storedFiles().isEmpty)
     }
 
+    func testCameraRecoversAfterErrorBySelectingSameOrAnotherCamera() {
+        let iphone = CameraDeviceInfo(id: "iphone", name: "iPhone Camera", isContinuityCamera: true)
+        let faceTime = CameraDeviceInfo(id: "facetime", name: "FaceTime HD Camera", isContinuityCamera: false)
+        let session = FakeCameraCaptureSession()
+        let model = startModelWithFrame(
+            session: session,
+            permission: FakeCameraPermissionService(status: .authorized),
+            devices: [iphone, faceTime]
+        )
+        XCTAssertEqual(model.selectedDeviceID, "iphone")
+        XCTAssertTrue(model.canCapture)
+
+        session.fail(CameraCaptureError.sessionRuntimeError("boom"))
+        XCTAssertEqual(model.errorMessage, "The camera stopped working: boom")
+        XCTAssertNil(model.selectedDeviceID)
+        XCTAssertFalse(model.canCapture)
+        XCTAssertEqual(model.devices, [iphone, faceTime])
+        XCTAssertEqual(session.stopCount, 1)
+
+        model.selectDevice(id: "iphone")
+        XCTAssertNil(model.errorMessage)
+        XCTAssertEqual(model.selectedDeviceID, "iphone")
+        XCTAssertEqual(session.startCount, 2)
+        XCTAssertEqual(session.selectedDeviceIDs, ["iphone", "iphone"])
+        session.setFramesFlowing(true)
+        XCTAssertTrue(model.canCapture)
+
+        session.fail(CameraCaptureError.sessionInterrupted)
+        XCTAssertEqual(model.errorMessage, CameraCaptureError.sessionInterrupted.localizedDescription)
+        XCTAssertNil(model.selectedDeviceID)
+        XCTAssertEqual(session.stopCount, 2)
+
+        model.selectDevice(id: "facetime")
+        XCTAssertNil(model.errorMessage)
+        XCTAssertEqual(model.selectedDeviceID, "facetime")
+        XCTAssertEqual(session.startCount, 3)
+        XCTAssertEqual(session.selectedDeviceIDs, ["iphone", "iphone", "facetime"])
+        session.setFramesFlowing(true)
+        XCTAssertTrue(model.canCapture)
+
+        model.cancel()
+        XCTAssertEqual(session.stopCount, 3)
+    }
+
+    func testCameraRuntimeErrorBeforeFramesShowsMessageAndRecoversOnSameCamera() {
+        let iphone = CameraDeviceInfo(id: "iphone", name: "iPhone Camera", isContinuityCamera: true)
+        let session = FakeCameraCaptureSession()
+        let model = CameraCaptureController(
+            session: session,
+            permissionService: FakeCameraPermissionService(status: .authorized),
+            preferences: preferences,
+            scheduler: FakeCameraTimeoutScheduler()
+        )
+        var outcomes: [CameraCaptureOutcome] = []
+        model.onFinish = { outcomes.append($0) }
+        model.start()
+        session.pushDevices([iphone])
+        XCTAssertFalse(model.isFramesFlowing)
+        XCTAssertEqual(model.selectedDeviceID, "iphone")
+
+        session.fail(CameraCaptureError.sessionRuntimeError("No frames arrived."))
+        XCTAssertTrue(outcomes.isEmpty)
+        XCTAssertEqual(model.errorMessage, "The camera stopped working: No frames arrived.")
+        XCTAssertNil(model.selectedDeviceID)
+        XCTAssertFalse(model.canCapture)
+        XCTAssertEqual(session.stopCount, 1)
+
+        model.selectDevice(id: "iphone")
+        XCTAssertNil(model.errorMessage)
+        XCTAssertEqual(model.selectedDeviceID, "iphone")
+        XCTAssertEqual(session.startCount, 2)
+        XCTAssertEqual(session.selectedDeviceIDs, ["iphone", "iphone"])
+        XCTAssertFalse(model.canCapture)
+        session.setFramesFlowing(true)
+        XCTAssertTrue(model.canCapture)
+        model.cancel()
+        XCTAssertEqual(session.stopCount, 2)
+    }
+
+    func testDeviceLossDuringCaptureFailsPromptlyWithoutSwitching() throws {
+        let iphone = CameraDeviceInfo(id: "iphone", name: "iPhone Camera", isContinuityCamera: true)
+        let faceTime = CameraDeviceInfo(id: "facetime", name: "FaceTime HD Camera", isContinuityCamera: false)
+        let session = FakeCameraCaptureSession()
+        let model = startModelWithFrame(
+            session: session,
+            permission: FakeCameraPermissionService(status: .authorized),
+            devices: [iphone, faceTime]
+        )
+        var outcomes: [CameraCaptureOutcome] = []
+        model.onFinish = { outcomes.append($0) }
+
+        model.capture()
+        XCTAssertEqual(session.captureCount, 1)
+        session.setFramesFlowing(false)
+        session.pushDevices([faceTime])
+
+        XCTAssertEqual(outcomes.count, 1)
+        guard case .failure(let error) = outcomes[0] else {
+            return XCTFail("Expected device loss to fail the capture")
+        }
+        XCTAssertEqual(error.localizedDescription, CameraCaptureError.selectedCameraDisconnected.localizedDescription)
+        XCTAssertEqual(session.stopCount, 1)
+        XCTAssertEqual(session.selectedDeviceIDs, ["iphone"])
+        XCTAssertFalse(model.canCapture)
+
+        session.completeCapture(data: try makeImageData(type: .jpeg))
+        XCTAssertEqual(outcomes.count, 1)
+    }
+
+    func testDeviceListChangeDuringCaptureDoesNotSwitchCamera() throws {
+        let faceTime = CameraDeviceInfo(id: "facetime", name: "FaceTime HD Camera", isContinuityCamera: false)
+        let iphone = CameraDeviceInfo(id: "iphone", name: "iPhone Camera", isContinuityCamera: true)
+        let session = FakeCameraCaptureSession()
+        let model = startModelWithFrame(
+            session: session,
+            permission: FakeCameraPermissionService(status: .authorized),
+            devices: [faceTime]
+        )
+        XCTAssertEqual(model.selectedDeviceID, "facetime")
+        var outcomes: [CameraCaptureOutcome] = []
+        model.onFinish = { outcomes.append($0) }
+
+        model.capture()
+        session.pushDevices([faceTime, iphone])
+
+        XCTAssertTrue(outcomes.isEmpty)
+        XCTAssertEqual(model.selectedDeviceID, "facetime")
+        XCTAssertEqual(session.selectedDeviceIDs, ["facetime"])
+        XCTAssertEqual(session.captureCount, 1)
+
+        let photoData = try makeImageData(type: .jpeg)
+        session.completeCapture(data: photoData)
+        XCTAssertEqual(outcomes.count, 1)
+        guard case .photo(let data) = outcomes[0] else {
+            return XCTFail("Expected the in-flight capture to finish")
+        }
+        XCTAssertEqual(data, photoData)
+    }
+
+    func testDeviceLossDuringCaptureProducesOneFailedRecordAndClosesWindow() async throws {
+        let iphone = CameraDeviceInfo(id: "iphone", name: "iPhone Camera", isContinuityCamera: true)
+        let faceTime = CameraDeviceInfo(id: "facetime", name: "FaceTime HD Camera", isContinuityCamera: false)
+        let session = FakeCameraCaptureSession()
+        let permission = FakeCameraPermissionService(status: .authorized)
+        let controller = makeCameraWindow(session: session, permission: permission, scheduler: FakeCameraTimeoutScheduler())
+        controller.present()
+        session.pushDevices([iphone, faceTime])
+        session.setFramesFlowing(true)
+
+        controller.model.capture()
+        session.pushDevices([faceTime])
+        await waitForCaptureRecord()
+
+        XCTAssertEqual(historyStore.records.count, 1)
+        let record = try XCTUnwrap(historyStore.records.first)
+        XCTAssertEqual(record.imagePath, "Capture failed")
+        XCTAssertEqual(record.errorMessage, CameraCaptureError.selectedCameraDisconnected.localizedDescription)
+        XCTAssertTrue(try storedFiles().isEmpty)
+        XCTAssertEqual(session.selectedDeviceIDs, ["iphone"])
+        XCTAssertEqual(session.stopCount, 1)
+        XCTAssertFalse(controller.window?.isVisible == true)
+    }
+
     // MARK: - Decoding
 
     func testPhotoDecoderUsesPrimaryImageOfMultiImageHEIC() throws {
@@ -1160,5 +1324,46 @@ final class PhotoCaptureTests: XCTestCase {
         let size = try pixelSize(of: image)
         XCTAssertEqual(size.width, 40)
         XCTAssertEqual(size.height, 30)
+    }
+
+    func testLargestPhotoDimensionsSelectsLargestSupportedSize() {
+        let dimensions = [
+            CMVideoDimensions(width: 640, height: 480),
+            CMVideoDimensions(width: 1280, height: 720),
+            CMVideoDimensions(width: 1920, height: 1080),
+            CMVideoDimensions(width: 1920, height: 1440)
+        ]
+        let largest = AVCameraCaptureSession.largestPhotoDimensions(in: dimensions)
+        XCTAssertEqual(largest?.width, 1920)
+        XCTAssertEqual(largest?.height, 1440)
+    }
+
+    func testRealAVCaptureSessionReconfiguresRepeatedlyWhileRunning() throws {
+        let session = AVCaptureSession()
+        let initialVideo = AVCaptureVideoDataOutput()
+        let initialPhoto = AVCapturePhotoOutput()
+        try AVCameraCaptureSession.reconfigure(
+            session: session,
+            outputs: [initialVideo, initialPhoto]
+        ) {}
+        session.startRunning()
+        XCTAssertTrue(session.isRunning)
+        defer {
+            if session.isRunning {
+                session.stopRunning()
+            }
+        }
+
+        for _ in 0..<4 {
+            let video = AVCaptureVideoDataOutput()
+            let photo = AVCapturePhotoOutput()
+            try AVCameraCaptureSession.reconfigure(
+                session: session,
+                outputs: [video, photo]
+            ) {}
+            XCTAssertFalse(session.isRunning)
+            session.startRunning()
+            XCTAssertTrue(session.isRunning)
+        }
     }
 }
