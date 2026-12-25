@@ -53,6 +53,7 @@ final class DispatchCameraCaptureScheduler: CameraCaptureTimeoutScheduling {
 
 @MainActor
 final class CameraCaptureController: ObservableObject {
+    static let startupTimeout: TimeInterval = 15
     static let captureTimeout: TimeInterval = 10
 
     @Published private(set) var permissionState: CameraCapturePermissionState = .notDetermined
@@ -72,6 +73,7 @@ final class CameraCaptureController: ObservableObject {
     private var isFinished = false
     private var isSessionStarted = false
     private var timeoutToken: CameraCaptureScheduledTask?
+    private var startupTimeoutToken: CameraCaptureScheduledTask?
 
     init(
         session: CameraCaptureSession,
@@ -141,6 +143,8 @@ final class CameraCaptureController: ObservableObject {
         errorMessage = nil
         timeoutToken?.cancel()
         timeoutToken = nil
+        startupTimeoutToken?.cancel()
+        startupTimeoutToken = nil
         permissionState = Self.permissionState(from: permissionService.currentStatus())
 
         switch permissionState {
@@ -234,6 +238,23 @@ final class CameraCaptureController: ObservableObject {
     private func applySelection(_ id: String?) {
         selectedDeviceID = id
         isFramesFlowing = false
+        if id != nil {
+            scheduleStartupTimeout()
+        } else {
+            cancelStartupTimeout()
+        }
+    }
+
+    private func scheduleStartupTimeout() {
+        startupTimeoutToken?.cancel()
+        startupTimeoutToken = scheduler.scheduleTimeout(after: Self.startupTimeout) { [weak self] in
+            self?.handleStartupTimeout()
+        }
+    }
+
+    private func cancelStartupTimeout() {
+        startupTimeoutToken?.cancel()
+        startupTimeoutToken = nil
     }
 
     private func preferredDeviceID(from devices: [CameraDeviceInfo]) -> String? {
@@ -270,6 +291,9 @@ final class CameraCaptureController: ObservableObject {
     private func handleFramesFlowing(_ flowing: Bool) {
         guard isActive, !isFinished, permissionState == .authorized else { return }
         isFramesFlowing = flowing
+        if flowing {
+            cancelStartupTimeout()
+        }
     }
 
     private func handlePhoto(_ data: Data) {
@@ -287,6 +311,7 @@ final class CameraCaptureController: ObservableObject {
         guard isActive, !isFinished else { return }
         timeoutToken?.cancel()
         timeoutToken = nil
+        cancelStartupTimeout()
         if isCapturing {
             isCapturing = false
             finish(.failure(error))
@@ -305,12 +330,25 @@ final class CameraCaptureController: ObservableObject {
         finish(.failure(CameraCaptureError.captureTimedOut))
     }
 
+    private func handleStartupTimeout() {
+        guard isActive,
+              !isFinished,
+              permissionState == .authorized,
+              !isCapturing,
+              selectedDeviceID != nil,
+              !isFramesFlowing else { return }
+        startupTimeoutToken = nil
+        handleFailure(CameraCaptureError.startupTimedOut)
+    }
+
     private func finish(_ outcome: CameraCaptureOutcome) {
         guard !isFinished else { return }
         isFinished = true
         isActive = false
         timeoutToken?.cancel()
         timeoutToken = nil
+        startupTimeoutToken?.cancel()
+        startupTimeoutToken = nil
         isCapturing = false
         isFramesFlowing = false
         releaseSession()

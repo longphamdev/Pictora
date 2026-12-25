@@ -2,6 +2,7 @@ import AppKit
 import AVFoundation
 import Combine
 import ImageIO
+import SwiftUI
 import UniformTypeIdentifiers
 import XCTest
 @testable import Pictora
@@ -867,6 +868,81 @@ final class PhotoCaptureTests: XCTestCase {
         XCTAssertEqual(session.stopCount, 1)
     }
 
+    func testNoFirstFrameTimesOutShowsErrorAndAllowsPickingCameraAgain() {
+        let iphone = CameraDeviceInfo(id: "iphone", name: "iPhone Camera", isContinuityCamera: true)
+        let session = FakeCameraCaptureSession()
+        let scheduler = FakeCameraTimeoutScheduler()
+        let model = CameraCaptureController(
+            session: session,
+            permissionService: FakeCameraPermissionService(status: .authorized),
+            preferences: preferences,
+            scheduler: scheduler
+        )
+        var outcomes: [CameraCaptureOutcome] = []
+        model.onFinish = { outcomes.append($0) }
+        model.start()
+        session.pushDevices([iphone])
+        XCTAssertEqual(model.selectedDeviceID, "iphone")
+        XCTAssertFalse(model.isFramesFlowing)
+        XCTAssertGreaterThanOrEqual(CameraCaptureController.startupTimeout, 10)
+        XCTAssertEqual(scheduler.delays, [CameraCaptureController.startupTimeout])
+
+        scheduler.fire()
+        scheduler.fire()
+
+        XCTAssertTrue(outcomes.isEmpty)
+        XCTAssertEqual(model.errorMessage, CameraCaptureError.startupTimedOut.localizedDescription)
+        XCTAssertNil(model.selectedDeviceID)
+        XCTAssertFalse(model.canCapture)
+        XCTAssertEqual(session.stopCount, 1)
+        XCTAssertNil(session.delegate)
+
+        model.selectDevice(id: "iphone")
+        XCTAssertNil(model.errorMessage)
+        XCTAssertEqual(model.selectedDeviceID, "iphone")
+        XCTAssertEqual(session.startCount, 2)
+        XCTAssertEqual(session.selectedDeviceIDs, ["iphone", "iphone"])
+        XCTAssertEqual(scheduler.delays, [CameraCaptureController.startupTimeout, CameraCaptureController.startupTimeout])
+        session.setFramesFlowing(true)
+        XCTAssertTrue(scheduler.lastTokenCancelled)
+        XCTAssertTrue(model.canCapture)
+
+        model.cancel()
+        XCTAssertEqual(outcomes.count, 1)
+        guard case .cancelled = outcomes[0] else {
+            return XCTFail("Expected cancellation after recovery")
+        }
+    }
+
+    func testNoFirstFrameTimeoutLeavesWindowOpenWithoutHistoryRecord() throws {
+        let iphone = CameraDeviceInfo(id: "iphone", name: "iPhone Camera", isContinuityCamera: true)
+        let session = FakeCameraCaptureSession()
+        let permission = FakeCameraPermissionService(status: .authorized)
+        let scheduler = FakeCameraTimeoutScheduler()
+        let controller = makeCameraWindow(session: session, permission: permission, scheduler: scheduler)
+        controller.present()
+        session.pushDevices([iphone])
+        XCTAssertTrue(controller.window?.isVisible == true)
+        XCTAssertEqual(controller.model.selectedDeviceID, "iphone")
+
+        scheduler.fire()
+
+        XCTAssertTrue(historyStore.records.isEmpty)
+        XCTAssertTrue(try storedFiles().isEmpty)
+        XCTAssertEqual(controller.model.errorMessage, CameraCaptureError.startupTimedOut.localizedDescription)
+        XCTAssertFalse(controller.model.canCapture)
+        XCTAssertTrue(controller.window?.isVisible == true)
+        XCTAssertEqual(session.stopCount, 1)
+
+        controller.model.selectDevice(id: "iphone")
+        XCTAssertNil(controller.model.errorMessage)
+        session.setFramesFlowing(true)
+        XCTAssertTrue(controller.model.canCapture)
+        controller.model.cancel()
+        XCTAssertTrue(historyStore.records.isEmpty)
+        XCTAssertTrue(try storedFiles().isEmpty)
+    }
+
     func testRepeatedReturnTakesSinglePhotoAndDeliversIt() throws {
         let session = FakeCameraCaptureSession()
         let scheduler = FakeCameraTimeoutScheduler()
@@ -884,7 +960,7 @@ final class PhotoCaptureTests: XCTestCase {
         model.capture()
 
         XCTAssertEqual(session.captureCount, 1)
-        XCTAssertEqual(scheduler.delays, [CameraCaptureController.captureTimeout])
+        XCTAssertEqual(scheduler.delays, [CameraCaptureController.startupTimeout, CameraCaptureController.captureTimeout])
         XCTAssertTrue(model.isCapturing)
         XCTAssertFalse(model.canCapture)
 
@@ -960,7 +1036,7 @@ final class PhotoCaptureTests: XCTestCase {
         model.onFinish = { outcomes.append($0) }
 
         model.capture()
-        XCTAssertEqual(scheduler.delays, [CameraCaptureController.captureTimeout])
+        XCTAssertEqual(scheduler.delays, [CameraCaptureController.startupTimeout, CameraCaptureController.captureTimeout])
         scheduler.fire()
         scheduler.fire()
 
@@ -974,6 +1050,53 @@ final class PhotoCaptureTests: XCTestCase {
         session.completeCapture(data: try makeImageData(type: .jpeg))
         XCTAssertEqual(outcomes.count, 1)
         XCTAssertEqual(session.stopCount, 1)
+    }
+
+    func testEscapeCancelsWhileCameraPermissionRequestIsPending() {
+        let session = FakeCameraCaptureSession()
+        let permission = FakeCameraPermissionService(status: .notDetermined)
+        let model = CameraCaptureController(
+            session: session,
+            permissionService: permission,
+            preferences: preferences,
+            scheduler: FakeCameraTimeoutScheduler()
+        )
+        var outcomes: [CameraCaptureOutcome] = []
+        model.onFinish = { outcomes.append($0) }
+        model.start()
+        XCTAssertEqual(model.permissionState, .requesting)
+        XCTAssertEqual(permission.requestCount, 1)
+
+        let hostingView = NSHostingView(rootView: CameraCaptureView(model: model))
+        hostingView.frame = NSRect(x: 0, y: 0, width: 600, height: 480)
+        let window = NSWindow(
+            contentRect: hostingView.frame,
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false
+        )
+        window.contentView = hostingView
+        hostingView.layoutSubtreeIfNeeded()
+
+        let event = NSEvent.keyEvent(
+            with: .keyDown,
+            location: .zero,
+            modifierFlags: [],
+            timestamp: 0,
+            windowNumber: window.windowNumber,
+            context: nil,
+            characters: "\u{1b}",
+            charactersIgnoringModifiers: "\u{1b}",
+            isARepeat: false,
+            keyCode: 53
+        )!
+
+        XCTAssertTrue(hostingView.performKeyEquivalent(with: event))
+        XCTAssertEqual(outcomes.count, 1)
+        guard case .cancelled = outcomes[0] else {
+            return XCTFail("Expected Escape to cancel while waiting for permission")
+        }
+        _ = window
     }
 
     func testStartupErrorShowsMessageReleasesCameraWithoutCompletion() {
@@ -1388,6 +1511,122 @@ final class PhotoCaptureTests: XCTestCase {
         let second = guardToken.advance()
         XCTAssertFalse(guardToken.isCurrent(first))
         XCTAssertTrue(guardToken.isCurrent(second))
+    }
+
+    private func runStartup(
+        isCurrent: @escaping () -> Bool = { true },
+        reconfigure: @escaping () throws -> Void = {},
+        lockDevice: @escaping () throws -> Void = {},
+        unlockDevice: @escaping () -> Void = {},
+        applyPhotoFormat: @escaping () -> Void = {},
+        activeSupportedDimensions: @escaping () -> [CMVideoDimensions] = {
+            [
+                CMVideoDimensions(width: 1920, height: 1440),
+                CMVideoDimensions(width: 1920, height: 1080)
+            ]
+        },
+        configurePhotoOutput: @escaping (CMVideoDimensions) -> Void = { _ in },
+        configureConnections: @escaping () -> Void = {},
+        configureSampleBuffer: @escaping () -> Void = {},
+        startRunning: @escaping () -> Bool = { true }
+    ) -> CameraStartupResult {
+        CameraStartupRunner.run(
+            isCurrent: isCurrent,
+            reconfigure: reconfigure,
+            lockDevice: lockDevice,
+            unlockDevice: unlockDevice,
+            applyPhotoFormat: applyPhotoFormat,
+            activeSupportedDimensions: activeSupportedDimensions,
+            configurePhotoOutput: configurePhotoOutput,
+            configureConnections: configureConnections,
+            configureSampleBuffer: configureSampleBuffer,
+            startRunning: startRunning
+        )
+    }
+
+    func testStartupWithoutPhotoDimensionsReportsErrorAndReleasesLock() {
+        var locked = 0
+        var unlocked = 0
+        var outputConfigured = false
+        var started = false
+
+        let result = runStartup(
+            lockDevice: { locked += 1 },
+            unlockDevice: { unlocked += 1 },
+            activeSupportedDimensions: { [] },
+            configurePhotoOutput: { _ in outputConfigured = true },
+            startRunning: { started = true; return true }
+        )
+
+        XCTAssertEqual(result, .failed(.photoDimensionsUnavailable))
+        XCTAssertEqual(locked, 1)
+        XCTAssertEqual(unlocked, 1)
+        XCTAssertFalse(outputConfigured)
+        XCTAssertFalse(started)
+    }
+
+    func testStartupRunnerReleasesLockWhenCancelledOrStartFails() {
+        var checks = 0
+        var unlockedOnCancel = false
+        let cancelled = runStartup(
+            isCurrent: {
+                checks += 1
+                return checks <= 3
+            },
+            lockDevice: {},
+            unlockDevice: { unlockedOnCancel = true },
+            configurePhotoOutput: { _ in },
+            startRunning: { XCTFail("Stale startup must not start the session"); return true }
+        )
+        XCTAssertEqual(cancelled, .cancelled)
+        XCTAssertTrue(unlockedOnCancel)
+
+        var unlockedOnFailure = false
+        var output: CMVideoDimensions?
+        let failed = runStartup(
+            lockDevice: {},
+            unlockDevice: { unlockedOnFailure = true },
+            configurePhotoOutput: { output = $0 },
+            startRunning: { false }
+        )
+        XCTAssertEqual(failed, .failed(.configurationFailed("The camera could not start.")))
+        XCTAssertTrue(unlockedOnFailure)
+        XCTAssertEqual(output?.width, 1920)
+        XCTAssertEqual(output?.height, 1440)
+    }
+
+    func testPhotoFormatChoicePrefersPhotoCapableFormatOverLargerVideoOnlyFormat() {
+        let videoOnly4K = AVCameraCaptureSession.photoFormatRank(
+            supportedPhotoDimensions: [],
+            videoDimensions: CMVideoDimensions(width: 4096, height: 2160)
+        )
+        let photoCapable = AVCameraCaptureSession.photoFormatRank(
+            supportedPhotoDimensions: [CMVideoDimensions(width: 1920, height: 1080)],
+            videoDimensions: CMVideoDimensions(width: 1280, height: 720)
+        )
+        XCTAssertEqual(
+            AVCameraCaptureSession.preferredPhotoFormatIndex(in: [videoOnly4K, photoCapable]),
+            1
+        )
+
+        let largerPhotoCapable = AVCameraCaptureSession.photoFormatRank(
+            supportedPhotoDimensions: [CMVideoDimensions(width: 1920, height: 1440)],
+            videoDimensions: CMVideoDimensions(width: 1280, height: 720)
+        )
+        XCTAssertEqual(
+            AVCameraCaptureSession.preferredPhotoFormatIndex(in: [photoCapable, largerPhotoCapable]),
+            1
+        )
+
+        let smallVideoOnly = AVCameraCaptureSession.photoFormatRank(
+            supportedPhotoDimensions: [],
+            videoDimensions: CMVideoDimensions(width: 640, height: 480)
+        )
+        XCTAssertEqual(
+            AVCameraCaptureSession.preferredPhotoFormatIndex(in: [smallVideoOnly, videoOnly4K]),
+            1
+        )
+        XCTAssertNil(AVCameraCaptureSession.preferredPhotoFormatIndex(in: []))
     }
 
     func testRealAVCaptureSessionReconfiguresRepeatedlyWhileRunning() throws {

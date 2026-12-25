@@ -19,10 +19,14 @@ struct CameraCaptureView: View {
             if model.permissionState == .denied || model.permissionState == .restricted {
                 permissionDeniedView
             } else if model.permissionState == .requesting || model.permissionState == .notDetermined {
-                VStack(spacing: 12) {
+                VStack(spacing: 14) {
                     ProgressView()
                     Text(model.statusMessage ?? "Waiting for camera permission…")
                         .multilineTextAlignment(.center)
+                    Button("Cancel") {
+                        model.cancel()
+                    }
+                    .keyboardShortcut(.cancelAction)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {

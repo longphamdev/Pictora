@@ -11,6 +11,7 @@ struct CameraDeviceInfo: Identifiable, Equatable {
 enum CameraCaptureError: LocalizedError, Equatable {
     case noCameraAvailable
     case captureTimedOut
+    case startupTimedOut
     case captureUnavailable
     case configurationFailed(String)
     case selectedCameraDisconnected
@@ -24,6 +25,8 @@ enum CameraCaptureError: LocalizedError, Equatable {
             return "No camera is available."
         case .captureTimedOut:
             return "The camera did not return a photo in time."
+        case .startupTimedOut:
+            return "The camera started but did not send any video frames in time."
         case .captureUnavailable:
             return "The camera did not return image data."
         case .configurationFailed(let message):
@@ -88,6 +91,65 @@ final class CameraStartGuard {
     }
 }
 
+struct CameraPhotoFormatRank: Equatable {
+    let supportsPhotos: Bool
+    let photoArea: Int
+    let videoArea: Int
+}
+
+enum CameraStartupResult: Equatable {
+    case started
+    case cancelled
+    case failed(CameraCaptureError)
+}
+
+enum CameraStartupRunner {
+    static func run(
+        isCurrent: () -> Bool,
+        reconfigure: () throws -> Void,
+        lockDevice: () throws -> Void,
+        unlockDevice: () -> Void,
+        applyPhotoFormat: () -> Void,
+        activeSupportedDimensions: () -> [CMVideoDimensions],
+        configurePhotoOutput: (CMVideoDimensions) -> Void,
+        configureConnections: () -> Void,
+        configureSampleBuffer: () -> Void,
+        startRunning: () -> Bool
+    ) -> CameraStartupResult {
+        guard isCurrent() else { return .cancelled }
+        do {
+            try reconfigure()
+            guard isCurrent() else { return .cancelled }
+            do {
+                try lockDevice()
+                defer { unlockDevice() }
+                guard isCurrent() else { return .cancelled }
+
+                applyPhotoFormat()
+                guard let dimensions = AVCameraCaptureSession.photoCaptureDimensions(
+                    forActiveFormatSupported: activeSupportedDimensions()
+                ) else {
+                    return .failed(.photoDimensionsUnavailable)
+                }
+                configurePhotoOutput(dimensions.outputMax)
+
+                guard isCurrent() else { return .cancelled }
+                configureConnections()
+                configureSampleBuffer()
+                return startRunning() ? .started : .failed(.configurationFailed("The camera could not start."))
+            } catch let error as CameraCaptureError {
+                return .failed(error)
+            } catch {
+                return .failed(.configurationFailed(error.localizedDescription))
+            }
+        } catch let error as CameraCaptureError {
+            return .failed(error)
+        } catch {
+            return .failed(.configurationFailed(error.localizedDescription))
+        }
+    }
+}
+
 private enum CameraConnectionConfigurator {
     static func configure(previewLayer: AVCaptureVideoPreviewLayer, photoOutput: AVCapturePhotoOutput) {
         if let previewConnection = previewLayer.connection,
@@ -148,7 +210,7 @@ private final class FrameStreamDelegate: NSObject, AVCaptureVideoDataOutputSampl
     }
 }
 
-private final class PhotoCaptureDelegate: NSObject, AVCapturePhotoCaptureDelegate {
+private final class PhotoCaptureDelegate: NSObject, AVCapturePhotoCaptureDelegate, @unchecked Sendable {
     private let completion: (Result<Data, Error>) -> Void
 
     init(completion: @escaping (Result<Data, Error>) -> Void) {
@@ -241,17 +303,45 @@ final class AVCameraCaptureSession: NSObject, CameraCaptureSession {
         try configure()
     }
 
-    static func largestPhotoDimensions(in dimensions: [CMVideoDimensions]) -> CMVideoDimensions? {
+    nonisolated static func largestPhotoDimensions(in dimensions: [CMVideoDimensions]) -> CMVideoDimensions? {
         dimensions.max { lhs, rhs in
             photoArea(of: lhs) < photoArea(of: rhs)
         }
     }
 
-    static func photoCaptureDimensions(
+    nonisolated static func photoCaptureDimensions(
         forActiveFormatSupported supportedDimensions: [CMVideoDimensions]
     ) -> CameraPhotoCaptureDimensions? {
         guard let largest = largestPhotoDimensions(in: supportedDimensions) else { return nil }
         return CameraPhotoCaptureDimensions(outputMax: largest, settingsMax: largest)
+    }
+
+    nonisolated static func photoFormatRank(
+        supportedPhotoDimensions: [CMVideoDimensions],
+        videoDimensions: CMVideoDimensions
+    ) -> CameraPhotoFormatRank {
+        let supportedArea = largestPhotoDimensions(in: supportedPhotoDimensions).map { photoArea(of: $0) } ?? 0
+        return CameraPhotoFormatRank(
+            supportsPhotos: supportedArea > 0,
+            photoArea: supportedArea,
+            videoArea: photoArea(of: videoDimensions)
+        )
+    }
+
+    nonisolated static func preferredPhotoFormatIndex(in ranks: [CameraPhotoFormatRank]) -> Int? {
+        ranks.indices.max { lhs, rhs in
+            isRankedBelow(ranks[lhs], ranks[rhs])
+        }
+    }
+
+    nonisolated private static func isRankedBelow(_ lhs: CameraPhotoFormatRank, _ rhs: CameraPhotoFormatRank) -> Bool {
+        if lhs.supportsPhotos != rhs.supportsPhotos {
+            return rhs.supportsPhotos
+        }
+        if lhs.supportsPhotos {
+            return lhs.photoArea < rhs.photoArea
+        }
+        return lhs.videoArea < rhs.videoArea
     }
 
     func start() {
@@ -348,23 +438,7 @@ final class AVCameraCaptureSession: NSObject, CameraCaptureSession {
             delegate?.cameraSession(self, didFail: CameraCaptureError.noCameraAvailable)
             return
         }
-        // Always derive the request from the format active right now. The system or another
-        // app may have changed the active format since this session was configured, and
-        // capturePhoto throws an exception if the settings dimensions are not supported.
-        guard let dimensions = Self.photoCaptureDimensions(
-            forActiveFormatSupported: device.activeFormat.supportedMaxPhotoDimensions
-        ) else {
-            delegate?.cameraSession(self, didFail: CameraCaptureError.photoDimensionsUnavailable)
-            return
-        }
-        if photoOutput.maxPhotoDimensions.width != dimensions.outputMax.width ||
-            photoOutput.maxPhotoDimensions.height != dimensions.outputMax.height {
-            photoOutput.maxPhotoDimensions = dimensions.outputMax
-        }
 
-        let settings = AVCapturePhotoSettings()
-        settings.photoQualityPrioritization = .quality
-        settings.maxPhotoDimensions = dimensions.settingsMax
         let token = frameToken
         let photoDelegate = PhotoCaptureDelegate { [weak self] result in
             DispatchQueue.main.async { [weak self] in
@@ -379,7 +453,35 @@ final class AVCameraCaptureSession: NSObject, CameraCaptureSession {
             }
         }
         pendingPhotoDelegate = photoDelegate
-        photoOutput.capturePhoto(with: settings, delegate: photoDelegate)
+
+        // Every change to the session, device and photo output happens on sessionQueue.
+        let photoOutput = self.photoOutput
+        let startGuard = self.startGuard
+        sessionQueue.async { [weak self] in
+            guard startGuard.isCurrent(token) else { return }
+            // Always derive the request from the format active right now. The system or
+            // another app may have changed the active format since this session was configured,
+            // and capturePhoto throws if the settings dimensions are unsupported.
+            guard let dimensions = Self.photoCaptureDimensions(
+                forActiveFormatSupported: device.activeFormat.supportedMaxPhotoDimensions
+            ) else {
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, self.isStarted, self.frameToken == token else { return }
+                    self.pendingPhotoDelegate = nil
+                    self.delegate?.cameraSession(self, didFail: CameraCaptureError.photoDimensionsUnavailable)
+                }
+                return
+            }
+            if photoOutput.maxPhotoDimensions.width != dimensions.outputMax.width ||
+                photoOutput.maxPhotoDimensions.height != dimensions.outputMax.height {
+                photoOutput.maxPhotoDimensions = dimensions.outputMax
+            }
+
+            let settings = AVCapturePhotoSettings()
+            settings.photoQualityPrioritization = .quality
+            settings.maxPhotoDimensions = dimensions.settingsMax
+            photoOutput.capturePhoto(with: settings, delegate: photoDelegate)
+        }
     }
 
     private func refreshDevices() {
@@ -411,7 +513,6 @@ final class AVCameraCaptureSession: NSObject, CameraCaptureSession {
         let frameDelegate = FrameStreamDelegate { [weak self] in
             Task { @MainActor [weak self] in
                 guard let self, self.isStarted, self.frameToken == token else { return }
-                self.configureConnections()
                 self.delegate?.cameraSession(self, didSetFramesFlowing: true)
             }
         }
@@ -424,63 +525,60 @@ final class AVCameraCaptureSession: NSObject, CameraCaptureSession {
         let previewLayer = previewLayerView.previewLayer
         let startGuard = self.startGuard
         sessionQueue.async { [weak self] in
-            var failure: CameraCaptureError?
-
-            guard startGuard.isCurrent(token) else { return }
-            do {
-                try Self.reconfigure(session: session, outputs: [videoOutput, photoOutput]) {
-                    let input = try AVCaptureDeviceInput(device: device)
-                    guard session.canAddInput(input) else {
-                        throw CameraCaptureError.configurationFailed("The selected camera could not be added.")
+            let result = CameraStartupRunner.run(
+                isCurrent: { startGuard.isCurrent(token) },
+                reconfigure: {
+                    try Self.reconfigure(session: session, outputs: [videoOutput, photoOutput]) {
+                        let input = try AVCaptureDeviceInput(device: device)
+                        guard session.canAddInput(input) else {
+                            throw CameraCaptureError.configurationFailed("The selected camera could not be added.")
+                        }
+                        session.addInput(input)
+                        if session.canSetSessionPreset(.photo) {
+                            session.sessionPreset = .photo
+                        }
+                        photoOutput.maxPhotoQualityPrioritization = .quality
                     }
-                    session.addInput(input)
-                    if session.canSetSessionPreset(.photo) {
-                        session.sessionPreset = .photo
-                    }
-                    photoOutput.maxPhotoQualityPrioritization = .quality
-                }
-                guard startGuard.isCurrent(token) else { return }
-
-                do {
+                },
+                lockDevice: {
                     try device.lockForConfiguration()
-                    defer { device.unlockForConfiguration() }
-                    guard startGuard.isCurrent(token) else { return }
-
-                    if let largestFormat = device.formats.max(by: {
-                        Self.photoArea(of: $0) < Self.photoArea(of: $1)
-                    }) {
-                        device.activeFormat = largestFormat
+                },
+                unlockDevice: {
+                    device.unlockForConfiguration()
+                },
+                applyPhotoFormat: {
+                    let ranks = device.formats.map { format in
+                        Self.photoFormatRank(
+                            supportedPhotoDimensions: format.supportedMaxPhotoDimensions,
+                            videoDimensions: CMVideoFormatDescriptionGetDimensions(format.formatDescription)
+                        )
                     }
-                    let supportedDimensions = device.activeFormat.supportedMaxPhotoDimensions
-                    guard let dimensions = Self.photoCaptureDimensions(
-                        forActiveFormatSupported: supportedDimensions
-                    ) else {
-                        failure = .photoDimensionsUnavailable
-                        return
+                    if let index = Self.preferredPhotoFormatIndex(in: ranks) {
+                        device.activeFormat = device.formats[index]
                     }
-                    photoOutput.maxPhotoDimensions = dimensions.outputMax
-
-                    guard startGuard.isCurrent(token) else { return }
+                },
+                activeSupportedDimensions: {
+                    device.activeFormat.supportedMaxPhotoDimensions
+                },
+                configurePhotoOutput: { maxDimensions in
+                    photoOutput.maxPhotoDimensions = maxDimensions
+                },
+                configureConnections: {
                     CameraConnectionConfigurator.configure(previewLayer: previewLayer, photoOutput: photoOutput)
+                },
+                configureSampleBuffer: {
                     videoOutput.setSampleBufferDelegate(frameDelegate, queue: videoQueue)
-                    // Keep the device locked until startRunning returns so the .photo preset
-                    // cannot change activeFormat back to a smaller streaming format.
+                },
+                startRunning: {
                     session.startRunning()
-                    if !session.isRunning {
-                        failure = .configurationFailed("The camera could not start.")
+                    if session.isRunning {
+                        CameraConnectionConfigurator.configure(previewLayer: previewLayer, photoOutput: photoOutput)
                     }
-                } catch let error as CameraCaptureError {
-                    failure = error
-                } catch {
-                    failure = .configurationFailed(error.localizedDescription)
+                    return session.isRunning
                 }
-            } catch let error as CameraCaptureError {
-                failure = error
-            } catch {
-                failure = .configurationFailed(error.localizedDescription)
-            }
+            )
 
-            guard let failure else { return }
+            guard case .failed(let failure) = result else { return }
             DispatchQueue.main.async { [weak self] in
                 guard let self, self.isStarted, self.frameToken == token else { return }
                 self.configuredDeviceID = nil
@@ -488,13 +586,6 @@ final class AVCameraCaptureSession: NSObject, CameraCaptureSession {
                 self.delegate?.cameraSession(self, didFail: failure)
             }
         }
-    }
-
-    private func configureConnections() {
-        CameraConnectionConfigurator.configure(
-            previewLayer: previewLayerView.previewLayer,
-            photoOutput: photoOutput
-        )
     }
 
     private func stopAndClearSession() {
@@ -514,14 +605,7 @@ final class AVCameraCaptureSession: NSObject, CameraCaptureSession {
         }
     }
 
-    private static func photoArea(of format: AVCaptureDevice.Format) -> Int {
-        if let largest = largestPhotoDimensions(in: format.supportedMaxPhotoDimensions) {
-            return photoArea(of: largest)
-        }
-        return photoArea(of: CMVideoFormatDescriptionGetDimensions(format.formatDescription))
-    }
-
-    private static func photoArea(of dimensions: CMVideoDimensions) -> Int {
+    nonisolated private static func photoArea(of dimensions: CMVideoDimensions) -> Int {
         Int(dimensions.width) * Int(dimensions.height)
     }
 }
