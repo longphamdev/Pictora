@@ -24,6 +24,52 @@ private struct DeniedScreenRecordingPermission: ScreenRecordingPermissionProvidi
     }
 }
 
+private struct GrantedScreenRecordingPermission: ScreenRecordingPermissionProviding {
+    func currentStatus() -> ScreenRecordingPermissionService.Status {
+        .granted
+    }
+}
+
+private final class ControlledScreenCaptureService: ScreenCapturing, @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<NSImage, Error>?
+    private var startWaiter: CheckedContinuation<Void, Never>?
+    private var started = false
+
+    func captureImage(kind: CaptureKind) async throws -> NSImage {
+        try await withCheckedThrowingContinuation { continuation in
+            lock.lock()
+            self.continuation = continuation
+            started = true
+            let waiter = startWaiter
+            startWaiter = nil
+            lock.unlock()
+            waiter?.resume()
+        }
+    }
+
+    func waitUntilStarted() async {
+        await withCheckedContinuation { continuation in
+            lock.lock()
+            if started {
+                lock.unlock()
+                continuation.resume()
+            } else {
+                startWaiter = continuation
+                lock.unlock()
+            }
+        }
+    }
+
+    func finish(with image: NSImage) {
+        lock.lock()
+        let continuation = continuation
+        self.continuation = nil
+        lock.unlock()
+        continuation?.resume(returning: image)
+    }
+}
+
 private final class SpyCaptureNotifications: CaptureNotificationSending {
     var savedPaths: [String] = []
     var uploadedFileNames: [String] = []
@@ -281,6 +327,32 @@ final class PhotoCaptureTests: XCTestCase {
         XCTAssertEqual(try pixelSize(of: savedImage).height, 30)
     }
 
+    func testPhotoUsesClipboardModeActiveWhenDeliveredToReadSelection() async throws {
+        preferences.clipboardMode = .image
+        let imageData = try makeImageData(type: .png)
+        XCTAssertTrue(pasteboard.setData(imageData, forType: .png))
+
+        let expectation = expectation(description: "capture record added")
+        var cancellable: AnyCancellable?
+        cancellable = historyStore.$records
+            .dropFirst()
+            .sink { records in
+                if records.count == 1 {
+                    expectation.fulfill()
+                }
+            }
+
+        XCTAssertTrue(requestor.readSelection(from: pasteboard))
+        preferences.clipboardMode = .ocrText
+        await fulfillment(of: [expectation], timeout: 5)
+        cancellable?.cancel()
+
+        let record = try XCTUnwrap(historyStore.records.first)
+        XCTAssertEqual(record.captureMode, .image)
+        XCTAssertTrue(clipboardPasteboard.canReadItem(withDataConformingToTypes: NSImage.imageTypes))
+        XCTAssertNil(clipboardPasteboard.string(forType: .string))
+    }
+
     func testPhotoImportWorksWithoutScreenRecordingPermission() async throws {
         let imageData = try makeImageData(type: .png)
         XCTAssertTrue(pasteboard.setData(imageData, forType: .png))
@@ -292,6 +364,34 @@ final class PhotoCaptureTests: XCTestCase {
         XCTAssertNotEqual(record.imagePath, "Capture failed")
         XCTAssertEqual(record.uploadStatus, .skipped)
         XCTAssertTrue(FileManager.default.fileExists(atPath: record.imagePath))
+    }
+
+    func testScreenCaptureUsesClipboardModeActiveWhenCaptureStarted() async throws {
+        preferences.clipboardMode = .image
+        let controlledCapture = ControlledScreenCaptureService()
+        let localCoordinator = CaptureCoordinator(
+            preferences: preferences,
+            historyStore: historyStore,
+            captureService: controlledCapture,
+            storageService: LocalStorageService(),
+            ocrService: ocrService,
+            clipboardService: clipboardService,
+            uploadService: RcloneUploadService(validator: RcloneConfigValidator()),
+            notificationService: notifications,
+            permissionService: GrantedScreenRecordingPermission()
+        )
+
+        let task = Task { await localCoordinator.capture(kind: .fullScreen) }
+        await controlledCapture.waitUntilStarted()
+        preferences.clipboardMode = .ocrText
+        let cgImage = makeRawImage()
+        controlledCapture.finish(with: NSImage(cgImage: cgImage, size: NSSize(width: cgImage.width, height: cgImage.height)))
+        await task.value
+
+        let record = try XCTUnwrap(historyStore.records.first)
+        XCTAssertEqual(record.captureMode, .image)
+        XCTAssertTrue(clipboardPasteboard.canReadItem(withDataConformingToTypes: NSImage.imageTypes))
+        XCTAssertNil(clipboardPasteboard.string(forType: .string))
     }
 
     func testScreenCaptureStillRequiresScreenRecordingPermission() async throws {
@@ -376,16 +476,26 @@ final class PhotoCaptureTests: XCTestCase {
         XCTAssertFalse(clipboardPasteboard.canReadItem(withDataConformingToTypes: NSImage.imageTypes))
     }
 
-    func testAppDelegateExposesContinuityCameraRequestorSelector() {
-        XCTAssertTrue(AppDelegate.instancesRespond(to: NSSelectorFromString("validRequestorForSendType:returnType:")))
+    func testAppDelegateRoutesImageRequestToInstalledRequestorAndDeclinesText() {
+        let delegate = AppDelegate()
+        delegate.installPhotoImportRequestor(requestor)
+
+        XCTAssertTrue(delegate.validRequestor(forSendType: nil, returnType: .png) as AnyObject? === requestor)
+        XCTAssertTrue(delegate.validRequestor(forSendType: nil, returnType: NSPasteboard.PasteboardType("public.heic")) as AnyObject? === requestor)
+        XCTAssertTrue(delegate.validRequestor(forSendType: nil, returnType: PhotoImportService.legacyTIFFType) as AnyObject? === requestor)
+        XCTAssertNil(delegate.validRequestor(forSendType: nil, returnType: .string))
+        XCTAssertNil(delegate.validRequestor(forSendType: nil, returnType: .fileURL))
     }
 
     func testUnsupportedTypesAreDeclined() async throws {
         XCTAssertNil(requestor.validRequestor(forSendType: nil, returnType: .string))
         XCTAssertNil(requestor.validRequestor(forSendType: nil, returnType: nil))
+        XCTAssertNil(requestor.validRequestor(forSendType: nil, returnType: .fileURL))
         XCTAssertNotNil(requestor.validRequestor(forSendType: nil, returnType: .png))
         XCTAssertNotNil(requestor.validRequestor(forSendType: nil, returnType: NSPasteboard.PasteboardType("public.heic")))
         XCTAssertNotNil(requestor.validRequestor(forSendType: nil, returnType: .tiff))
+        XCTAssertNotNil(requestor.validRequestor(forSendType: nil, returnType: .pdf))
+        XCTAssertNotNil(requestor.validRequestor(forSendType: nil, returnType: PhotoImportService.legacyTIFFType))
 
         pasteboard.clearContents()
         XCTAssertTrue(pasteboard.setString("plain text", forType: .string))

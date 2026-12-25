@@ -6,7 +6,11 @@ enum CaptureKind {
     case fullScreen
 }
 
-final class ScreenCaptureService {
+protocol ScreenCapturing {
+    func captureImage(kind: CaptureKind) async throws -> NSImage
+}
+
+final class ScreenCaptureService: ScreenCapturing {
     func captureImage(kind: CaptureKind) async throws -> NSImage {
         return try await Task.detached(priority: .userInitiated) {
             let tempURL = FileManager.default.temporaryDirectory

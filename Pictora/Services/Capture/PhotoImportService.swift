@@ -22,20 +22,26 @@ enum PhotoImportError: LocalizedError {
 }
 
 final class PhotoImportService {
-    static let supportedDataTypes: [NSPasteboard.PasteboardType] = [
-        .tiff,
-        .png,
-        NSPasteboard.PasteboardType("public.jpeg"),
-        NSPasteboard.PasteboardType("public.heic"),
-        NSPasteboard.PasteboardType("public.heif")
-    ]
+    // Continuity Camera asks requestors about these image return types (verified from AppKit's
+    // SidecarSubmenu): legacy TIFF, JPEG, PDF, and PNG. It does not request public.file-url, so
+    // advertising file-url in supports(returnType:) would make Pictora claim unrelated services
+    // that return files. File URLs are accepted only as a pasteboard payload in readPayload,
+    // because a provider may hand off the captured image as a file after the image request is won.
+    static let legacyTIFFType = NSPasteboard.PasteboardType("NeXT TIFF v4.0 pasteboard type")
+
+    static func isImageType(_ type: NSPasteboard.PasteboardType) -> Bool {
+        if type == legacyTIFFType {
+            return true
+        }
+        if NSImage.imageTypes.contains(type.rawValue) {
+            return true
+        }
+        return UTType(type.rawValue)?.conforms(to: .image) ?? false
+    }
 
     func supports(returnType: NSPasteboard.PasteboardType?) -> Bool {
         guard let returnType else { return false }
-        if NSImage.imageTypes.contains(returnType.rawValue) {
-            return true
-        }
-        return UTType(returnType.rawValue)?.conforms(to: .image) ?? false
+        return Self.isImageType(returnType)
     }
 
     func canRead(from pasteboard: NSPasteboard) -> Bool {
@@ -44,9 +50,7 @@ final class PhotoImportService {
             return true
         }
         return types.contains { type in
-            Self.supportedDataTypes.contains(type)
-                || NSImage.imageTypes.contains(type.rawValue)
-                || (UTType(type.rawValue)?.conforms(to: .image) ?? false)
+            Self.isImageType(type)
         }
     }
 
@@ -73,9 +77,7 @@ final class PhotoImportService {
         }
 
         let imageTypes = types.filter { type in
-            Self.supportedDataTypes.contains(type)
-                || NSImage.imageTypes.contains(type.rawValue)
-                || (UTType(type.rawValue)?.conforms(to: .image) ?? false)
+            Self.isImageType(type)
         }
         for type in imageTypes {
             if let data = pasteboard.data(forType: type) {

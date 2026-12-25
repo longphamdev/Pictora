@@ -6,7 +6,7 @@ final class CaptureCoordinator {
     private let permissionService: ScreenRecordingPermissionProviding
     private let preferences: AppPreferences
     private let historyStore: CaptureHistoryStore
-    private let captureService: ScreenCaptureService
+    private let captureService: ScreenCapturing
     private let storageService: LocalStorageService
     private let ocrService: TextRecognizing
     let clipboardService: ClipboardService
@@ -16,7 +16,7 @@ final class CaptureCoordinator {
     init(
         preferences: AppPreferences,
         historyStore: CaptureHistoryStore,
-        captureService: ScreenCaptureService,
+        captureService: ScreenCapturing,
         storageService: LocalStorageService,
         ocrService: TextRecognizing,
         clipboardService: ClipboardService,
@@ -35,6 +35,10 @@ final class CaptureCoordinator {
         self.notificationService = notificationService
     }
 
+    var currentClipboardMode: CaptureClipboardMode {
+        preferences.clipboardMode
+    }
+
     func capture(kind: CaptureKind) async {
         guard permissionService.currentStatus() == .granted else {
             historyStore.add(
@@ -49,18 +53,24 @@ final class CaptureCoordinator {
             return
         }
 
+        let originalClipboardMode = preferences.clipboardMode
+
         do {
             let image = try await captureService.captureImage(kind: kind)
-            await processCapturedImage(image)
+            await processCapturedImage(image, clipboardMode: originalClipboardMode)
         } catch {
             recordCaptureFailure(error: error)
         }
     }
 
-    func capturePhoto(payload: PhotoImportPayload, importService: PhotoImportService) async {
+    func capturePhoto(
+        payload: PhotoImportPayload,
+        clipboardMode: CaptureClipboardMode,
+        importService: PhotoImportService
+    ) async {
         do {
             let image = try await importService.loadImage(from: payload)
-            await processCapturedImage(image)
+            await processCapturedImage(image, clipboardMode: clipboardMode)
         } catch {
             recordCaptureFailure(error: error)
         }
@@ -70,9 +80,7 @@ final class CaptureCoordinator {
         recordCaptureFailure(error: error)
     }
 
-    private func processCapturedImage(_ image: NSImage) async {
-        let originalClipboardMode = preferences.clipboardMode
-
+    private func processCapturedImage(_ image: NSImage, clipboardMode: CaptureClipboardMode) async {
         do {
             let result = try await storageService.save(image: image, directoryPath: preferences.localSaveDirectory)
             let imageURL = result.url
@@ -82,7 +90,7 @@ final class CaptureCoordinator {
                 notificationService.notifyCaptureSaved(localPath: imageURL.path)
             }
 
-            let extractedText = try await handleClipboardOutput(image: image, mode: originalClipboardMode)
+            let extractedText = try await handleClipboardOutput(image: image, mode: clipboardMode)
             let uploadOutcome = await handleUploadIfNeeded(fileURL: imageURL)
 
             await MainActor.run {
@@ -94,7 +102,7 @@ final class CaptureCoordinator {
                         uploadedRemotePath: uploadOutcome.remotePath,
                         uploadStatus: uploadOutcome.status,
                         errorMessage: uploadOutcome.errorMessage,
-                        captureMode: originalClipboardMode
+                        captureMode: clipboardMode
                     )
                 )
             }

@@ -38,6 +38,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     fileprivate var appState: AppState?
     private var photoImportRequestor: PhotoImportRequestor?
 
+    func installPhotoImportRequestor(_ requestor: PhotoImportRequestor?) {
+        photoImportRequestor = requestor
+    }
+
     @MainActor @objc func validRequestor(
         forSendType sendType: NSPasteboard.PasteboardType?,
         returnType: NSPasteboard.PasteboardType?
@@ -78,9 +82,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             uploadService: uploadService,
             notificationService: notificationService
         )
-        photoImportRequestor = PhotoImportRequestor(
-            coordinator: captureCoordinator,
-            importService: photoImportService
+        installPhotoImportRequestor(
+            PhotoImportRequestor(
+                coordinator: captureCoordinator,
+                importService: photoImportService
+            )
         )
         let annotationExportService = AnnotationExportService(
             clipboardService: clipboardService
