@@ -104,6 +104,28 @@ final class AppState: ObservableObject {
         SMAppService.mainApp.status == .enabled
     }
 
+    func presentConfigLoadIssueIfNeeded() {
+        guard let issue = preferences.configLoadIssue else { return }
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        switch issue {
+        case .partial(let backupURL):
+            alert.messageText = "Some Pictora settings could not be read"
+            alert.informativeText = "Valid settings were kept and invalid ones were reset. The original config file was saved as a backup at:\n\(backupURL.path)"
+        case .malformed(let backupURL):
+            alert.messageText = "Pictora settings could not be read"
+            alert.informativeText = "The settings file was malformed, so defaults were restored. The original config file was saved as a backup at:\n\(backupURL.path)"
+        case .unreadable(let configURL):
+            alert.messageText = "Pictora settings could not be read"
+            alert.informativeText = "The settings file at \(configURL.path) could not be read. It was left untouched and changes will not be saved this session."
+        case .backupFailed(let configURL):
+            alert.messageText = "Pictora settings could not be backed up"
+            alert.informativeText = "The original settings file at \(configURL.path) was left untouched and changes will not be saved this session."
+        }
+        alert.addButton(withTitle: "OK")
+        alert.runModal()
+    }
+
     func handleLaunch() {
         if isReadyForNormalUsage {
             preferences.completedOnboarding = true
