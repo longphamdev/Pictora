@@ -32,7 +32,7 @@ xcodebuild test -project Pictora.xcodeproj -scheme Pictora -destination 'platfor
 ## Things to know before changing code
 
 - **Settings:** stored in `~/.config/pictora/config.json`. A new setting must be added to `AppConfig` (property, init, coding key, decode with a default, encode) and `AppPreferences` (property, init, `persist()`).
-- **Config failures are silent:** write errors are ignored, and a file that fails to decode is overwritten with defaults or legacy `UserDefaults` values. Keep decoding backward compatible.
+- **Config recovery:** missing config migrates from legacy `UserDefaults`. A config that fails to decode is backed up (owner-only, never overwriting an existing backup) before any replacement; valid fields are kept when only some fields are invalid. If the original cannot be read or backed up, it is left untouched and writes are blocked for the session. Keep decoding backward compatible.
 - **Settings view:** `SettingsView` is constructed in both `PictoraApp.swift` and `AppState.makeSettingsView`. Update both when its inputs change.
 - **Shortcuts:** change them through `AppState.updateKeyboardShortcut`, which rolls back on registration failure. Without Screen Recording permission only the Auto Type shortcut is registered, so duplicates of the others are not detected.
 - **History:** in memory only. Image files persist; records do not.

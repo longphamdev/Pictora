@@ -155,3 +155,55 @@ struct AppConfig: Codable {
         try container.encode(completedOnboarding, forKey: .completedOnboarding)
     }
 }
+
+struct RecoveringAppConfig: Decodable {
+    let config: AppConfig
+    let hasInvalidFields: Bool
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: AppConfig.CodingKeys.self)
+        var invalid = false
+
+        func decode<T: Decodable>(_ type: T.Type, _ key: AppConfig.CodingKeys) -> T? {
+            do {
+                return try container.decodeIfPresent(type, forKey: key)
+            } catch {
+                invalid = true
+                return nil
+            }
+        }
+
+        var config = AppConfig()
+        config.version = max(decode(Int.self, .version) ?? 2, 3)
+        config.launchAtLoginEnabled = decode(Bool.self, .launchAtLoginEnabled) ?? false
+        config.startInMinimalModeWhenLaunchingAtLogin = decode(Bool.self, .startInMinimalModeWhenLaunchingAtLogin) ?? false
+        config.localSaveDirectory = decode(String.self, .localSaveDirectory) ?? ""
+        config.rcloneExecutablePath = decode(String.self, .rcloneExecutablePath) ?? "/usr/local/bin/rclone"
+        config.rcloneConfigPath = decode(String.self, .rcloneConfigPath) ?? AppConfig.defaultRcloneConfigPath
+        config.rcloneRemotePath = decode(String.self, .rcloneRemotePath) ?? ""
+        config.shouldUploadToCloud = decode(Bool.self, .shouldUploadToCloud) ?? false
+        config.notificationsEnabled = decode(Bool.self, .notificationsEnabled) ?? true
+        config.storeExtractedTextInHistory = decode(Bool.self, .storeExtractedTextInHistory) ?? false
+        config.completedOnboarding = decode(Bool.self, .completedOnboarding) ?? false
+
+        let oldShortcut = decode(KeyboardShortcut.self, .keyboardShortcut)
+        config.regionCaptureShortcut = decode(KeyboardShortcut.self, .regionCaptureShortcut) ?? oldShortcut ?? .captureRegion
+        config.fullScreenCaptureShortcut = decode(KeyboardShortcut.self, .fullScreenCaptureShortcut) ?? .captureFullScreen
+        config.toggleClipboardModeShortcut = decode(KeyboardShortcut.self, .toggleClipboardModeShortcut) ?? .toggleClipboardMode
+        let decodedCPM = decode(Int.self, .autoTypeCPM) ?? AutoTypeConfiguration.defaultCPM
+        config.autoTypeCPM = min(max(decodedCPM, AutoTypeConfiguration.cpmRange.lowerBound), AutoTypeConfiguration.cpmRange.upperBound)
+        let decodedDelay = decode(TimeInterval.self, .autoTypeDelay) ?? AutoTypeConfiguration.defaultDelay
+        config.autoTypeDelay = min(max(decodedDelay, AutoTypeConfiguration.delayRange.lowerBound), AutoTypeConfiguration.delayRange.upperBound)
+        config.autoTypeShortcut = decode(KeyboardShortcut.self, .autoTypeShortcut) ?? .toggleAutoType
+
+        if let mode = decode(CaptureClipboardMode.self, .clipboardMode) {
+            config.clipboardMode = mode
+        } else {
+            let extractModeEnabled = decode(Bool.self, .extractModeEnabled) ?? true
+            config.clipboardMode = extractModeEnabled ? .ocrText : .image
+        }
+
+        self.config = config
+        self.hasInvalidFields = invalid
+    }
+}

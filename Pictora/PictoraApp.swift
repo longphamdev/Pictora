@@ -86,6 +86,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         appState?.configure()
         NSApp.setActivationPolicy(.accessory)
+        appState?.presentConfigLoadIssueIfNeeded()
         appState?.handleLaunch()
     }
 

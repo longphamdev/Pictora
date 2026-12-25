@@ -22,6 +22,10 @@ final class AppPreferences: ObservableObject {
 
     private let configStore: AppConfigStore
 
+    var configLoadIssue: AppConfigLoadIssue? {
+        configStore.loadIssue
+    }
+
     init(configStore: AppConfigStore = AppConfigStore()) {
         self.configStore = configStore
         let config = configStore.load()
