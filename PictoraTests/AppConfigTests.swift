@@ -122,6 +122,32 @@ final class AppConfigTests: XCTestCase {
     }
 }
 
+private enum LegacyCaptureClipboardMode: String, Decodable {
+    case ocrText
+    case image
+}
+
+private struct LegacyV3AppConfig: Decodable {
+    let version: Int
+    let clipboardMode: LegacyCaptureClipboardMode
+    let launchAtLoginEnabled: Bool
+    let startInMinimalModeWhenLaunchingAtLogin: Bool
+    let localSaveDirectory: String
+    let rcloneExecutablePath: String
+    let rcloneConfigPath: String
+    let rcloneRemotePath: String
+    let shouldUploadToCloud: Bool
+    let notificationsEnabled: Bool
+    let storeExtractedTextInHistory: Bool
+    let regionCaptureShortcut: KeyboardShortcut
+    let fullScreenCaptureShortcut: KeyboardShortcut
+    let toggleClipboardModeShortcut: KeyboardShortcut
+    let autoTypeCPM: Int
+    let autoTypeDelay: TimeInterval
+    let autoTypeShortcut: KeyboardShortcut
+    let completedOnboarding: Bool
+}
+
 private final class TemporaryHomeFileManager: FileManager {
     let home: URL
 
@@ -353,4 +379,79 @@ final class AppConfigStoreTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: secondBackupURL), Data(original.utf8))
         XCTAssertEqual(try permissions(at: secondBackupURL), 0o600)
     }
+    func testCameraModeConfigDecodesUnderLegacyRulesAndReloadsAsCamera() throws {
+        let shortcut = KeyboardShortcut(
+            keyCode: 42,
+            modifierFlagsRawValue: NSEvent.ModifierFlags([.command, .option]).rawValue
+        )
+        let original = AppConfig(
+            version: 3,
+            clipboardMode: .camera,
+            launchAtLoginEnabled: true,
+            startInMinimalModeWhenLaunchingAtLogin: true,
+            localSaveDirectory: "/tmp/camera",
+            rcloneExecutablePath: "/opt/homebrew/bin/rclone",
+            rcloneConfigPath: "/tmp/rclone.conf",
+            rcloneRemotePath: "remote:camera",
+            shouldUploadToCloud: true,
+            notificationsEnabled: false,
+            storeExtractedTextInHistory: true,
+            regionCaptureShortcut: .captureFullScreen,
+            fullScreenCaptureShortcut: .captureRegion,
+            toggleClipboardModeShortcut: .toggleClipboardMode,
+            autoTypeCPM: 777,
+            autoTypeDelay: 2.5,
+            autoTypeShortcut: shortcut,
+            completedOnboarding: true
+        )
+
+        let store = makeStore()
+        store.save(original)
+        let savedData = try Data(contentsOf: configURL)
+
+        let legacy = try JSONDecoder().decode(LegacyV3AppConfig.self, from: savedData)
+        XCTAssertEqual(legacy.clipboardMode, .image)
+        XCTAssertTrue(legacy.launchAtLoginEnabled)
+        XCTAssertTrue(legacy.startInMinimalModeWhenLaunchingAtLogin)
+        XCTAssertEqual(legacy.localSaveDirectory, "/tmp/camera")
+        XCTAssertEqual(legacy.rcloneExecutablePath, "/opt/homebrew/bin/rclone")
+        XCTAssertEqual(legacy.rcloneConfigPath, "/tmp/rclone.conf")
+        XCTAssertEqual(legacy.rcloneRemotePath, "remote:camera")
+        XCTAssertTrue(legacy.shouldUploadToCloud)
+        XCTAssertFalse(legacy.notificationsEnabled)
+        XCTAssertTrue(legacy.storeExtractedTextInHistory)
+        XCTAssertEqual(legacy.regionCaptureShortcut, .captureFullScreen)
+        XCTAssertEqual(legacy.fullScreenCaptureShortcut, .captureRegion)
+        XCTAssertEqual(legacy.toggleClipboardModeShortcut, .toggleClipboardMode)
+        XCTAssertEqual(legacy.autoTypeCPM, 777)
+        XCTAssertEqual(legacy.autoTypeDelay, 2.5)
+        XCTAssertEqual(legacy.autoTypeShortcut, shortcut)
+        XCTAssertTrue(legacy.completedOnboarding)
+
+        let reloadedStore = makeStore()
+        let loaded = reloadedStore.load()
+        XCTAssertNil(reloadedStore.loadIssue)
+        XCTAssertEqual(loaded.clipboardMode, .camera)
+        XCTAssertTrue(loaded.cameraModeEnabled)
+        XCTAssertTrue(loaded.launchAtLoginEnabled)
+        XCTAssertTrue(loaded.startInMinimalModeWhenLaunchingAtLogin)
+        XCTAssertEqual(loaded.localSaveDirectory, "/tmp/camera")
+        XCTAssertEqual(loaded.rcloneExecutablePath, "/opt/homebrew/bin/rclone")
+        XCTAssertEqual(loaded.rcloneConfigPath, "/tmp/rclone.conf")
+        XCTAssertEqual(loaded.rcloneRemotePath, "remote:camera")
+        XCTAssertTrue(loaded.shouldUploadToCloud)
+        XCTAssertFalse(loaded.notificationsEnabled)
+        XCTAssertTrue(loaded.storeExtractedTextInHistory)
+        XCTAssertEqual(loaded.regionCaptureShortcut, .captureFullScreen)
+        XCTAssertEqual(loaded.fullScreenCaptureShortcut, .captureRegion)
+        XCTAssertEqual(loaded.toggleClipboardModeShortcut, .toggleClipboardMode)
+        XCTAssertEqual(loaded.autoTypeCPM, 777)
+        XCTAssertEqual(loaded.autoTypeDelay, 2.5)
+        XCTAssertEqual(loaded.autoTypeShortcut, shortcut)
+        XCTAssertTrue(loaded.completedOnboarding)
+
+        let preferences = AppPreferences(configStore: makeStore())
+        XCTAssertEqual(preferences.clipboardMode, .camera)
+    }
+
 }

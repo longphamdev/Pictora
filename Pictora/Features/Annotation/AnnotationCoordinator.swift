@@ -24,7 +24,7 @@ final class AnnotationCoordinator: ObservableObject {
 
     func refreshAvailability() {
         let eligible = historyStore.records.first { record in
-            guard record.captureMode == .image else { return false }
+            guard record.captureMode == .image || record.captureMode == .camera else { return false }
             let path = (record.imagePath as NSString).expandingTildeInPath
             return FileManager.default.fileExists(atPath: path)
         }
@@ -32,7 +32,7 @@ final class AnnotationCoordinator: ObservableObject {
         guard let record = eligible else {
             if historyStore.records.isEmpty {
                 availability = .noCaptures
-            } else if historyStore.records.contains(where: { $0.captureMode == .image }) {
+            } else if historyStore.records.contains(where: { $0.captureMode == .image || $0.captureMode == .camera }) {
                 availability = .sourceUnavailable
             } else {
                 availability = .noImageModeCapture

@@ -136,7 +136,7 @@ final class CaptureCoordinator {
             }
             clipboardService.copy(text: text)
             return text
-        case .image:
+        case .image, .camera:
             clipboardService.copy(image: image)
             return nil
         }

@@ -6,11 +6,11 @@ final class OnboardingViewModel: ObservableObject {
     @Published private(set) var isRequesting = false
     private var hasRequestedAutomatically = false
 
-    private let permissionService: ScreenRecordingPermissionService
+    private let permissionService: ScreenRecordingPermissionProviding
     private let onContinue: () -> Void
 
     init(
-        permissionService: ScreenRecordingPermissionService,
+        permissionService: ScreenRecordingPermissionProviding,
         onContinue: @escaping () -> Void
     ) {
         self.permissionService = permissionService

@@ -7,7 +7,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private let appState: AppState
     private let launchAtLoginItem = NSMenuItem(title: "Launch at Login", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
     private let startInMinimalItem = NSMenuItem(title: "Start in Minimal", action: #selector(toggleStartInMinimalMode), keyEquivalent: "")
-    private let clipboardModeItem = NSMenuItem(title: "Clipboard Mode", action: #selector(toggleClipboardMode), keyEquivalent: "")
+    private let clipboardModeItem = NSMenuItem(title: "Capture Mode", action: #selector(toggleClipboardMode), keyEquivalent: "")
     private let autoTypeStatusItem = NSMenuItem(title: "Auto Type: Ready", action: nil, keyEquivalent: "")
     private let autoTypeShortcutItem = NSMenuItem(title: "Shortcut", action: nil, keyEquivalent: "")
     private let autoTypeSettingsItem = NSMenuItem(title: "Auto Type Settings", action: #selector(showAutoTypeSettings), keyEquivalent: "")
@@ -33,10 +33,6 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         fullScreenItem.keyEquivalentModifierMask = appState.preferences.fullScreenCaptureShortcut.modifiers
         menu.addItem(fullScreenItem)
 
-        let takePhotoItem = NSMenuItem(title: "Take Photo", action: nil, keyEquivalent: "")
-        takePhotoItem.identifier = NSMenuItem.importFromDeviceIdentifier
-        menu.addItem(takePhotoItem)
-
         menu.addItem(.separator())
         menu.addItem(autoTypeStatusItem)
         menu.addItem(autoTypeShortcutItem)
@@ -51,11 +47,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         menu.addItem(NSMenuItem(title: "Settings", action: #selector(showSettings), keyEquivalent: ","))
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Quit Pictora", action: #selector(quit), keyEquivalent: "q"))
-        menu.items.forEach { item in
-            if item.identifier != NSMenuItem.importFromDeviceIdentifier {
-                item.target = self
-            }
-        }
+        menu.items.forEach { $0.target = self }
         updateToggleStates()
         statusItem.menu = menu
     }
@@ -72,7 +64,19 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         guard let button = statusItem.button else { return }
         let baseImage = NSImage(named: "MenuBarIcon") ?? NSImage(systemSymbolName: "camera.viewfinder", accessibilityDescription: "Pictora")
         button.image = baseImage
-        let clipboardIndicator = appState.preferences.clipboardMode == .ocrText ? "T" : "I"
+        let clipboardIndicator: String
+        let modeName: String
+        switch appState.preferences.clipboardMode {
+        case .ocrText:
+            clipboardIndicator = "T"
+            modeName = "OCR Text"
+        case .image:
+            clipboardIndicator = "I"
+            modeName = "Image"
+        case .camera:
+            clipboardIndicator = "C"
+            modeName = "Camera"
+        }
         let autoTypeIndicator = appState.autoTypeController.isActive ? " AT" : ""
         button.title = " \(clipboardIndicator)\(autoTypeIndicator)"
         button.imagePosition = .imageLeading
@@ -80,10 +84,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         var tooltip = "Pictora"
         if appState.autoTypeController.isActive {
             tooltip += " — Auto Type \(appState.autoTypeController.statusText)"
-        } else if appState.preferences.clipboardMode == .ocrText {
-            tooltip += " — OCR Text"
         } else {
-            tooltip += " — Image"
+            tooltip += " — \(modeName)"
         }
         button.toolTip = tooltip
     }
@@ -92,9 +94,14 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         launchAtLoginItem.state = appState.isLaunchAtLoginEnabled ? .on : .off
         startInMinimalItem.state = appState.preferences.startInMinimalModeWhenLaunchingAtLogin ? .on : .off
         startInMinimalItem.isEnabled = appState.isLaunchAtLoginEnabled
-        clipboardModeItem.title = appState.preferences.clipboardMode == .ocrText
-            ? "Clipboard Mode: OCR Text"
-            : "Clipboard Mode: Image"
+        switch appState.preferences.clipboardMode {
+        case .ocrText:
+            clipboardModeItem.title = "Capture Mode: OCR Text"
+        case .image:
+            clipboardModeItem.title = "Capture Mode: Image"
+        case .camera:
+            clipboardModeItem.title = "Capture Mode: Camera"
+        }
         autoTypeStatusItem.title = "Auto Type: \(appState.autoTypeController.statusText)"
         autoTypeShortcutItem.title = "Shortcut: \(appState.preferences.autoTypeShortcut.displayString)"
         stopAutoTypeItem.isHidden = !appState.autoTypeController.isActive
@@ -102,19 +109,11 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     }
 
     @objc private func captureRegion() {
-        if appState.isReadyForNormalUsage {
-            appState.captureRegion()
-        } else {
-            appState.showOnboardingWindow()
-        }
+        appState.performMenuCapture(kind: .regionInteractive)
     }
 
     @objc private func captureFullScreen() {
-        if appState.isReadyForNormalUsage {
-            appState.captureFullScreen()
-        } else {
-            appState.showOnboardingWindow()
-        }
+        appState.performMenuCapture(kind: .fullScreen)
     }
 
     @objc private func toggleLaunchAtLogin() {

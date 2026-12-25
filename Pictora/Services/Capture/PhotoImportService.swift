@@ -10,6 +10,7 @@ enum PhotoImportPayload {
 enum PhotoImportError: LocalizedError {
     case unsupportedPasteboardTypes
     case unreadableImage
+    case multiPageDocument(Int)
 
     var errorDescription: String? {
         switch self {
@@ -17,6 +18,8 @@ enum PhotoImportError: LocalizedError {
             return "The pasteboard does not contain a supported image."
         case .unreadableImage:
             return "The imported photo could not be read."
+        case .multiPageDocument(let pageCount):
+            return "The imported document has \(pageCount) pages; multi-page scans are not supported."
         }
     }
 }
@@ -100,9 +103,15 @@ final class PhotoImportService {
     }
 
     func decodeImage(data: Data) throws -> NSImage {
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-              CGImageSourceGetCount(source) > 0 else {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else {
             throw PhotoImportError.unreadableImage
+        }
+        let pageCount = CGImageSourceGetCount(source)
+        guard pageCount > 0 else {
+            throw PhotoImportError.unreadableImage
+        }
+        guard pageCount == 1 else {
+            throw PhotoImportError.multiPageDocument(pageCount)
         }
 
         let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]

@@ -3,9 +3,21 @@ import Foundation
 enum CaptureClipboardMode: String, Codable {
     case ocrText
     case image
+    case camera
+
+    mutating func cycle() {
+        switch self {
+        case .ocrText:
+            self = .image
+        case .image:
+            self = .camera
+        case .camera:
+            self = .ocrText
+        }
+    }
 
     mutating func toggle() {
-        self = self == .ocrText ? .image : .ocrText
+        cycle()
     }
 }
 
@@ -18,6 +30,7 @@ struct AppConfig: Codable {
 
     var version: Int = 3
     var clipboardMode: CaptureClipboardMode = .ocrText
+    var cameraModeEnabled: Bool = false
     var launchAtLoginEnabled: Bool = false
     var startInMinimalModeWhenLaunchingAtLogin: Bool = false
     var localSaveDirectory: String = ""
@@ -38,6 +51,7 @@ struct AppConfig: Codable {
     enum CodingKeys: String, CodingKey {
         case version
         case clipboardMode
+        case cameraModeEnabled
         case launchAtLoginEnabled
         case startInMinimalModeWhenLaunchingAtLogin
         case localSaveDirectory
@@ -83,6 +97,7 @@ struct AppConfig: Codable {
     ) {
         self.version = version
         self.clipboardMode = clipboardMode
+        self.cameraModeEnabled = clipboardMode == .camera
         self.launchAtLoginEnabled = launchAtLoginEnabled
         self.startInMinimalModeWhenLaunchingAtLogin = startInMinimalModeWhenLaunchingAtLogin
         self.localSaveDirectory = localSaveDirectory
@@ -125,18 +140,27 @@ struct AppConfig: Codable {
         autoTypeDelay = min(max(decodedDelay, AutoTypeConfiguration.delayRange.lowerBound), AutoTypeConfiguration.delayRange.upperBound)
         autoTypeShortcut = try container.decodeIfPresent(KeyboardShortcut.self, forKey: .autoTypeShortcut) ?? .toggleAutoType
 
+        let cameraModeEnabled = try container.decodeIfPresent(Bool.self, forKey: .cameraModeEnabled) ?? false
         if let mode = try container.decodeIfPresent(CaptureClipboardMode.self, forKey: .clipboardMode) {
-            clipboardMode = mode
+            clipboardMode = (cameraModeEnabled || mode == .camera) ? .camera : mode
         } else {
             let extractModeEnabled = try container.decodeIfPresent(Bool.self, forKey: .extractModeEnabled) ?? true
-            clipboardMode = extractModeEnabled ? .ocrText : .image
+            clipboardMode = cameraModeEnabled ? .camera : (extractModeEnabled ? .ocrText : .image)
         }
+        self.cameraModeEnabled = clipboardMode == .camera
     }
 
     func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(version, forKey: .version)
-        try container.encode(clipboardMode, forKey: .clipboardMode)
+        if clipboardMode == .camera {
+            // Keep the persisted clipboardMode valid for older Pictora builds, which fail to
+            // decode an unknown enum value and reset the whole config file.
+            try container.encode(CaptureClipboardMode.image, forKey: .clipboardMode)
+            try container.encode(true, forKey: .cameraModeEnabled)
+        } else {
+            try container.encode(clipboardMode, forKey: .clipboardMode)
+        }
         try container.encode(launchAtLoginEnabled, forKey: .launchAtLoginEnabled)
         try container.encode(startInMinimalModeWhenLaunchingAtLogin, forKey: .startInMinimalModeWhenLaunchingAtLogin)
         try container.encode(localSaveDirectory, forKey: .localSaveDirectory)
@@ -196,12 +220,14 @@ struct RecoveringAppConfig: Decodable {
         config.autoTypeDelay = min(max(decodedDelay, AutoTypeConfiguration.delayRange.lowerBound), AutoTypeConfiguration.delayRange.upperBound)
         config.autoTypeShortcut = decode(KeyboardShortcut.self, .autoTypeShortcut) ?? .toggleAutoType
 
+        let cameraModeEnabled = decode(Bool.self, .cameraModeEnabled) ?? false
         if let mode = decode(CaptureClipboardMode.self, .clipboardMode) {
-            config.clipboardMode = mode
+            config.clipboardMode = (cameraModeEnabled || mode == .camera) ? .camera : mode
         } else {
             let extractModeEnabled = decode(Bool.self, .extractModeEnabled) ?? true
-            config.clipboardMode = extractModeEnabled ? .ocrText : .image
+            config.clipboardMode = cameraModeEnabled ? .camera : (extractModeEnabled ? .ocrText : .image)
         }
+        config.cameraModeEnabled = config.clipboardMode == .camera
 
         self.config = config
         self.hasInvalidFields = invalid

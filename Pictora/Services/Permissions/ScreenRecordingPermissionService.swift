@@ -4,6 +4,8 @@ import Foundation
 
 protocol ScreenRecordingPermissionProviding {
     func currentStatus() -> ScreenRecordingPermissionService.Status
+    func requestAccess() -> Bool
+    func openSystemSettings()
 }
 
 @MainActor

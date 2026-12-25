@@ -154,9 +154,10 @@ struct SettingsView: View {
     private var capturePane: some View {
         Form {
             Section {
-                Picker("Capture output", selection: $preferences.clipboardMode) {
+                Picker("Capture mode", selection: $preferences.clipboardMode) {
                     Text("OCR text").tag(CaptureClipboardMode.ocrText)
                     Text("Image").tag(CaptureClipboardMode.image)
+                    Text("Camera").tag(CaptureClipboardMode.camera)
                 }
                 .pickerStyle(.segmented)
 
@@ -165,13 +166,13 @@ struct SettingsView: View {
             } header: {
                 Label("Clipboard Mode", systemImage: "doc.on.clipboard")
             } footer: {
-                Text("OCR mode copies recognized text immediately. Image mode copies the captured bitmap.")
+                Text("OCR mode copies recognized text immediately. Image and Camera modes copy the captured bitmap; Camera mode asks you to take a photo with an iPhone or iPad.")
             }
 
             Section {
                 shortcutRow("Capture region (OCR)", action: .captureRegion, shortcut: $preferences.regionCaptureShortcut)
                 shortcutRow("Capture full screen (OCR)", action: .captureFullScreen, shortcut: $preferences.fullScreenCaptureShortcut)
-                shortcutRow("Toggle clipboard mode", action: .toggleClipboardMode, shortcut: $preferences.toggleClipboardModeShortcut)
+                shortcutRow("Cycle capture mode", action: .toggleClipboardMode, shortcut: $preferences.toggleClipboardModeShortcut)
                 if let registrationError = shortcutRegistrationState.error {
                     Text(registrationError)
                         .font(.caption)

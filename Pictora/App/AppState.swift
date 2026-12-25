@@ -28,6 +28,8 @@ final class AppState: ObservableObject {
     let annotationCoordinator: AnnotationCoordinator
     let autoTypeController: AutoTypeController
     private let launchedAtLogin: Bool
+    private let permissionService: ScreenRecordingPermissionProviding
+    private let cameraChooser: CameraChooserPresenting
 
     private var menuBarController: MenuBarController?
     private var historyWindowController: NSWindowController?
@@ -37,7 +39,6 @@ final class AppState: ObservableObject {
     private var hotKeyManager: GlobalHotKeyManager?
     private var cancellables: Set<AnyCancellable> = []
     let shortcutRegistrationState = ShortcutRegistrationState()
-    private let permissionService = ScreenRecordingPermissionService()
 
     init(
         preferences: AppPreferences,
@@ -45,7 +46,9 @@ final class AppState: ObservableObject {
         captureCoordinator: CaptureCoordinator,
         annotationCoordinator: AnnotationCoordinator,
         autoTypeController: AutoTypeController,
-        launchedAtLogin: Bool
+        launchedAtLogin: Bool,
+        permissionService: ScreenRecordingPermissionProviding? = nil,
+        cameraChooser: CameraChooserPresenting? = nil
     ) {
         self.preferences = preferences
         self.historyStore = historyStore
@@ -53,6 +56,8 @@ final class AppState: ObservableObject {
         self.annotationCoordinator = annotationCoordinator
         self.autoTypeController = autoTypeController
         self.launchedAtLogin = launchedAtLogin
+        self.permissionService = permissionService ?? ScreenRecordingPermissionService()
+        self.cameraChooser = cameraChooser ?? MenuCameraChooser()
     }
 
     func configure() {
@@ -157,11 +162,34 @@ final class AppState: ObservableObject {
     }
 
     func captureRegion() {
-        Task { await captureCoordinator.capture(kind: .regionInteractive) }
+        if preferences.clipboardMode == .camera {
+            cameraChooser.present()
+        } else {
+            Task { await captureCoordinator.capture(kind: .regionInteractive) }
+        }
     }
 
     func captureFullScreen() {
-        Task { await captureCoordinator.capture(kind: .fullScreen) }
+        if preferences.clipboardMode == .camera {
+            cameraChooser.present()
+        } else {
+            Task { await captureCoordinator.capture(kind: .fullScreen) }
+        }
+    }
+
+    func performMenuCapture(kind: CaptureKind) {
+        if preferences.clipboardMode == .camera {
+            cameraChooser.present()
+        } else if isReadyForNormalUsage {
+            switch kind {
+            case .regionInteractive:
+                captureRegion()
+            case .fullScreen:
+                captureFullScreen()
+            }
+        } else {
+            showOnboardingWindow()
+        }
     }
 
     func showHistoryWindow() {

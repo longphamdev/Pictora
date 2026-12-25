@@ -53,7 +53,7 @@ final class AppPreferences: ObservableObject {
     }
 
     func toggleClipboardMode() {
-        clipboardMode.toggle()
+        clipboardMode.cycle()
     }
 
     private func persist() {

@@ -65,6 +65,7 @@
 		A1B2C3D4E5F60718293A4B02 /* PhotoImportService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B01 /* PhotoImportService.swift */; };
 		A1B2C3D4E5F60718293A4B04 /* PhotoImportRequestor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B03 /* PhotoImportRequestor.swift */; };
 		A1B2C3D4E5F60718293A4B06 /* PhotoCaptureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B05 /* PhotoCaptureTests.swift */; };
+		A1B2C3D4E5F60718293A4B08 /* CameraChooser.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B07 /* CameraChooser.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -138,6 +139,7 @@
 		A1B2C3D4E5F60718293A4B01 /* PhotoImportService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PhotoImportService.swift; path = Pictora/Services/Capture/PhotoImportService.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4B03 /* PhotoImportRequestor.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PhotoImportRequestor.swift; path = Pictora/Features/Capture/PhotoImportRequestor.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4B05 /* PhotoCaptureTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PhotoCaptureTests.swift; path = PictoraTests/PhotoCaptureTests.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A4B07 /* CameraChooser.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CameraChooser.swift; path = Pictora/Features/Capture/CameraChooser.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -207,6 +209,7 @@
 				C7C5EAA0928EC72EC2528044 /* ScreenCaptureService.swift */,
 				A1B2C3D4E5F60718293A4B01 /* PhotoImportService.swift */,
 				A1B2C3D4E5F60718293A4B03 /* PhotoImportRequestor.swift */,
+				A1B2C3D4E5F60718293A4B07 /* CameraChooser.swift */,
 				3267D49CB13F8D21A9602E4F /* TextRecognitionService.swift */,
 				7183E33EE736812F2BC8E4F7 /* ScreenRecordingPermissionService.swift */,
 				650740C1E53DEBC14F27F2EC /* LocalStorageService.swift */,
@@ -441,6 +444,7 @@
 				5ADBACD198AD80378DBFB2CA /* ScreenCaptureService.swift in Sources */,
 				A1B2C3D4E5F60718293A4B02 /* PhotoImportService.swift in Sources */,
 				A1B2C3D4E5F60718293A4B04 /* PhotoImportRequestor.swift in Sources */,
+				A1B2C3D4E5F60718293A4B08 /* CameraChooser.swift in Sources */,
 				52D0398AE16F89BEDB69156D /* TextRecognitionService.swift in Sources */,
 				26FED1A01962B6929815D460 /* ScreenRecordingPermissionService.swift in Sources */,
 				769D914DFC52D24384DE59DC /* LocalStorageService.swift in Sources */,

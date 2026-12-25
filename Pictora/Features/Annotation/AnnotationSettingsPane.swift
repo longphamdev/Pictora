@@ -13,7 +13,7 @@ struct AnnotationSettingsPane: View {
                 case .noCaptures:
                     emptyState(icon: "camera.viewfinder", title: "No captures yet", message: "Capture an image first, then return here to annotate it.")
                 case .noImageModeCapture:
-                    emptyState(icon: "doc.text", title: "Not available", message: "Annotation is only available for captures originally made in Image clipboard mode. Switch the Clipboard Mode in Capture settings.")
+                    emptyState(icon: "doc.text", title: "Not available", message: "Annotation is only available for captures originally made in Image or Camera mode. Switch the Capture Mode in Capture settings.")
                 case .sourceUnavailable:
                     emptyState(icon: "photo.slash", title: "File unavailable", message: "The latest eligible capture file was moved or deleted. A new capture will restore access.")
                 case .sourceUnreadable:
@@ -22,7 +22,7 @@ struct AnnotationSettingsPane: View {
             } header: {
                 Label("Eligible Capture", systemImage: "photo.on.rectangle")
             } footer: {
-                Text("Only the most recent successful Image-mode capture in this session can be annotated.")
+                Text("Only the most recent successful Image or Camera capture in this session can be annotated.")
             }
 
             if let path = coordinator.lastExportPath {

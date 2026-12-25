@@ -22,12 +22,18 @@ private struct DeniedScreenRecordingPermission: ScreenRecordingPermissionProvidi
     func currentStatus() -> ScreenRecordingPermissionService.Status {
         .denied
     }
+
+    func requestAccess() -> Bool { false }
+    func openSystemSettings() {}
 }
 
 private struct GrantedScreenRecordingPermission: ScreenRecordingPermissionProviding {
     func currentStatus() -> ScreenRecordingPermissionService.Status {
         .granted
     }
+
+    func requestAccess() -> Bool { true }
+    func openSystemSettings() {}
 }
 
 private final class ControlledScreenCaptureService: ScreenCapturing, @unchecked Sendable {
@@ -97,6 +103,32 @@ private final class StubTextRecognitionService: TextRecognizing {
             receivedPixelSize = (cgImage.width, cgImage.height)
         }
         return textToReturn
+    }
+}
+
+private final class SpyCameraChooser: CameraChooserPresenting {
+    var presentCount = 0
+
+    func present() {
+        presentCount += 1
+    }
+}
+
+private final class CountingScreenCaptureService: ScreenCapturing, @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+
+    var captureCount: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return count
+    }
+
+    func captureImage(kind: CaptureKind) async throws -> NSImage {
+        lock.lock()
+        count += 1
+        lock.unlock()
+        return NSImage(size: NSSize(width: 1, height: 1))
     }
 }
 
@@ -204,6 +236,53 @@ final class PhotoCaptureTests: XCTestCase {
         CGImageDestinationAddImage(destination, makeRawImage(), properties as CFDictionary)
         XCTAssertTrue(CGImageDestinationFinalize(destination))
         return data as Data
+    }
+
+    private func makePDFData(pageCount: Int) throws -> Data {
+        let data = NSMutableData()
+        let consumer = try XCTUnwrap(CGDataConsumer(data: data))
+        var mediaBox = CGRect(x: 0, y: 0, width: 120, height: 90)
+        let context = try XCTUnwrap(CGContext(consumer: consumer, mediaBox: &mediaBox, nil))
+        let image = makeRawImage()
+        for _ in 0..<pageCount {
+            context.beginPDFPage(nil)
+            context.draw(image, in: mediaBox)
+            context.endPDFPage()
+        }
+        context.closePDF()
+        return data as Data
+    }
+
+    private func makeAppState(
+        cameraChooser: CameraChooserPresenting,
+        permissionService: ScreenRecordingPermissionProviding,
+        captureService: ScreenCapturing
+    ) -> AppState {
+        let localCoordinator = CaptureCoordinator(
+            preferences: preferences,
+            historyStore: historyStore,
+            captureService: captureService,
+            storageService: LocalStorageService(),
+            ocrService: ocrService,
+            clipboardService: clipboardService,
+            uploadService: RcloneUploadService(validator: RcloneConfigValidator()),
+            notificationService: notifications,
+            permissionService: permissionService
+        )
+        let annotationCoordinator = AnnotationCoordinator(
+            historyStore: historyStore,
+            exportService: AnnotationExportService(clipboardService: clipboardService)
+        )
+        return AppState(
+            preferences: preferences,
+            historyStore: historyStore,
+            captureCoordinator: localCoordinator,
+            annotationCoordinator: annotationCoordinator,
+            autoTypeController: AutoTypeController(clipboardService: clipboardService),
+            launchedAtLogin: false,
+            permissionService: permissionService,
+            cameraChooser: cameraChooser
+        )
     }
 
     private func storedFiles() throws -> [String] {
@@ -503,4 +582,101 @@ final class PhotoCaptureTests: XCTestCase {
         XCTAssertTrue(historyStore.records.isEmpty)
         XCTAssertTrue(try storedFiles().isEmpty)
     }
+    func testCaptureModeCyclesThroughAllThreeModes() {
+        var mode = CaptureClipboardMode.ocrText
+        mode.cycle()
+        XCTAssertEqual(mode, .image)
+        mode.cycle()
+        XCTAssertEqual(mode, .camera)
+        mode.cycle()
+        XCTAssertEqual(mode, .ocrText)
+
+        preferences.clipboardMode = .ocrText
+        preferences.toggleClipboardMode()
+        XCTAssertEqual(preferences.clipboardMode, .image)
+        preferences.toggleClipboardMode()
+        XCTAssertEqual(preferences.clipboardMode, .camera)
+        preferences.toggleClipboardMode()
+        XCTAssertEqual(preferences.clipboardMode, .ocrText)
+    }
+
+    func testCameraModeMenuCaptureOpensChooserWithoutScreenCaptureWithAndWithoutPermission() throws {
+        let permissions: [ScreenRecordingPermissionProviding] = [
+            DeniedScreenRecordingPermission(),
+            GrantedScreenRecordingPermission()
+        ]
+
+        for permission in permissions {
+            preferences.clipboardMode = .camera
+            let chooser = SpyCameraChooser()
+            let captureService = CountingScreenCaptureService()
+            let appState = makeAppState(
+                cameraChooser: chooser,
+                permissionService: permission,
+                captureService: captureService
+            )
+
+            appState.performMenuCapture(kind: .regionInteractive)
+            appState.performMenuCapture(kind: .fullScreen)
+            appState.captureRegion()
+            appState.captureFullScreen()
+
+            XCTAssertEqual(chooser.presentCount, 4)
+            XCTAssertEqual(captureService.captureCount, 0)
+            XCTAssertTrue(historyStore.records.isEmpty)
+            XCTAssertTrue(try storedFiles().isEmpty)
+        }
+    }
+
+    func testCameraChooserMenuOffersOnlySystemContinuityCameraItem() throws {
+        let menu = MenuCameraChooser().makeMenu()
+        XCTAssertEqual(menu.items.count, 1)
+        let item = try XCTUnwrap(menu.items.first)
+        XCTAssertEqual(item.identifier, NSMenuItem.importFromDeviceIdentifier)
+        XCTAssertNil(item.action)
+        XCTAssertNil(item.target)
+    }
+
+    func testCameraModePhotoIsCopiedAsImageAndEligibleForAnnotation() async throws {
+        preferences.clipboardMode = .camera
+        let imageData = try makeImageData(type: .png)
+        XCTAssertTrue(pasteboard.setData(imageData, forType: .png))
+
+        await selectAndWaitForRecord(from: pasteboard, expectedCount: 1)
+
+        let record = try XCTUnwrap(historyStore.records.first)
+        XCTAssertEqual(record.captureMode, .camera)
+        XCTAssertEqual(record.uploadStatus, .skipped)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: record.imagePath))
+        XCTAssertTrue(clipboardPasteboard.canReadItem(withDataConformingToTypes: NSImage.imageTypes))
+        XCTAssertNil(clipboardPasteboard.string(forType: .string))
+
+        let annotationCoordinator = AnnotationCoordinator(
+            historyStore: historyStore,
+            exportService: AnnotationExportService(clipboardService: clipboardService)
+        )
+        annotationCoordinator.refreshAvailability()
+        guard case .ready = annotationCoordinator.availability else {
+            return XCTFail("Expected the camera photo to be eligible for annotation")
+        }
+    }
+
+    func testMultiPagePDFProducesFailedRecordWithoutTruncation() async throws {
+        let pdfData = try makePDFData(pageCount: 2)
+        XCTAssertTrue(pasteboard.setData(pdfData, forType: .pdf))
+
+        await selectAndWaitForRecord(from: pasteboard, expectedCount: 1)
+
+        let record = try XCTUnwrap(historyStore.records.first)
+        XCTAssertEqual(record.imagePath, "Capture failed")
+        XCTAssertEqual(record.uploadStatus, .failed)
+        XCTAssertEqual(
+            record.errorMessage,
+            "The imported document has 2 pages; multi-page scans are not supported."
+        )
+        XCTAssertTrue(try storedFiles().isEmpty)
+        XCTAssertTrue(notifications.savedPaths.isEmpty)
+        XCTAssertFalse(clipboardPasteboard.canReadItem(withDataConformingToTypes: NSImage.imageTypes))
+    }
+
 }
