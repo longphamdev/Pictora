@@ -59,6 +59,9 @@ struct AnnotationTextLayout {
         context.saveGState()
         context.setFillColor(color)
         context.translateBy(x: origin.x, y: origin.y)
+        // Mark coordinates are drawn in a y-down context. Flip locally so CoreText
+        // draws upright glyphs with the first line starting at origin.
+        context.scaleBy(x: 1, y: -1)
 
         var yOffset: CGFloat = 0
         for line in lines {
@@ -72,7 +75,7 @@ struct AnnotationTextLayout {
 
             context.saveGState()
             context.textMatrix = CGAffineTransform.identity
-            context.textPosition = CGPoint(x: 0, y: yOffset + ascent)
+            context.textPosition = CGPoint(x: 0, y: -(yOffset + ascent))
             CTLineDraw(ctLine, context)
             context.restoreGState()
 
