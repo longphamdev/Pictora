@@ -31,7 +31,6 @@ final class PhotoImportRequestor: NSResponder, NSServicesMenuRequestor {
             return false
         }
 
-        let clipboardMode = coordinator.currentClipboardMode
         let payloadResult: Result<PhotoImportPayload, Error>
         do {
             payloadResult = .success(try importService.readPayload(from: pasteboard))
@@ -44,7 +43,6 @@ final class PhotoImportRequestor: NSResponder, NSServicesMenuRequestor {
             case .success(let payload):
                 await coordinator.capturePhoto(
                     payload: payload,
-                    clipboardMode: clipboardMode,
                     importService: importService
                 )
             case .failure(let error):

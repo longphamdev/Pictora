@@ -35,10 +35,6 @@ final class CaptureCoordinator {
         self.notificationService = notificationService
     }
 
-    var currentClipboardMode: CaptureClipboardMode {
-        preferences.clipboardMode
-    }
-
     func capture(kind: CaptureKind) async {
         guard permissionService.currentStatus() == .granted else {
             historyStore.add(
@@ -65,12 +61,11 @@ final class CaptureCoordinator {
 
     func capturePhoto(
         payload: PhotoImportPayload,
-        clipboardMode: CaptureClipboardMode,
         importService: PhotoImportService
     ) async {
         do {
             let image = try await importService.loadImage(from: payload)
-            await processCapturedImage(image, clipboardMode: clipboardMode)
+            await processCapturedImage(image, clipboardMode: .camera)
         } catch {
             recordCaptureFailure(error: error)
         }

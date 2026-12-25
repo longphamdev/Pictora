@@ -238,6 +238,29 @@ final class PhotoCaptureTests: XCTestCase {
         return data as Data
     }
 
+    private func makeMultiImageHEICData() throws -> Data {
+        let data = NSMutableData()
+        let destination = try XCTUnwrap(
+            CGImageDestinationCreateWithData(data, UTType.heic.identifier as CFString, 2, nil)
+        )
+        CGImageDestinationAddImage(destination, makeRawImage(width: 40, height: 30), nil)
+        CGImageDestinationAddImage(destination, makeRawImage(width: 70, height: 50), nil)
+        XCTAssertTrue(CGImageDestinationFinalize(destination))
+        return data as Data
+    }
+
+    private func makeMultiPageTIFFData(pageCount: Int) throws -> Data {
+        let data = NSMutableData()
+        let destination = try XCTUnwrap(
+            CGImageDestinationCreateWithData(data, UTType.tiff.identifier as CFString, pageCount, nil)
+        )
+        for _ in 0..<pageCount {
+            CGImageDestinationAddImage(destination, makeRawImage(), nil)
+        }
+        XCTAssertTrue(CGImageDestinationFinalize(destination))
+        return data as Data
+    }
+
     private func makePDFData(pageCount: Int) throws -> Data {
         let data = NSMutableData()
         let consumer = try XCTUnwrap(CGDataConsumer(data: data))
@@ -364,7 +387,7 @@ final class PhotoCaptureTests: XCTestCase {
         let record = try XCTUnwrap(historyStore.records.first)
         XCTAssertEqual(historyStore.records.count, 1)
         XCTAssertEqual(record.uploadStatus, .skipped)
-        XCTAssertEqual(record.captureMode, .image)
+        XCTAssertEqual(record.captureMode, .camera)
         XCTAssertTrue(record.imagePath.hasPrefix(capturesDirectory.path))
         XCTAssertTrue(FileManager.default.fileExists(atPath: record.imagePath))
         let thumbnailPath = try XCTUnwrap(record.thumbnailPath)
@@ -406,30 +429,28 @@ final class PhotoCaptureTests: XCTestCase {
         XCTAssertEqual(try pixelSize(of: savedImage).height, 30)
     }
 
-    func testPhotoUsesClipboardModeActiveWhenDeliveredToReadSelection() async throws {
-        preferences.clipboardMode = .image
+    func testPhotoIsHandledAsCameraCaptureRegardlessOfModeAtDelivery() async throws {
+        preferences.clipboardMode = .ocrText
         let imageData = try makeImageData(type: .png)
         XCTAssertTrue(pasteboard.setData(imageData, forType: .png))
 
-        let expectation = expectation(description: "capture record added")
-        var cancellable: AnyCancellable?
-        cancellable = historyStore.$records
-            .dropFirst()
-            .sink { records in
-                if records.count == 1 {
-                    expectation.fulfill()
-                }
-            }
-
-        XCTAssertTrue(requestor.readSelection(from: pasteboard))
-        preferences.clipboardMode = .ocrText
-        await fulfillment(of: [expectation], timeout: 5)
-        cancellable?.cancel()
+        await selectAndWaitForRecord(from: pasteboard, expectedCount: 1)
 
         let record = try XCTUnwrap(historyStore.records.first)
-        XCTAssertEqual(record.captureMode, .image)
+        XCTAssertEqual(record.captureMode, .camera)
+        XCTAssertNil(record.extractedText)
+        XCTAssertNil(ocrService.receivedPixelSize)
         XCTAssertTrue(clipboardPasteboard.canReadItem(withDataConformingToTypes: NSImage.imageTypes))
         XCTAssertNil(clipboardPasteboard.string(forType: .string))
+
+        let annotationCoordinator = AnnotationCoordinator(
+            historyStore: historyStore,
+            exportService: AnnotationExportService(clipboardService: clipboardService)
+        )
+        annotationCoordinator.refreshAvailability()
+        guard case .ready = annotationCoordinator.availability else {
+            return XCTFail("Expected the photo to be eligible for annotation regardless of delivery mode")
+        }
     }
 
     func testPhotoImportWorksWithoutScreenRecordingPermission() async throws {
@@ -499,7 +520,7 @@ final class PhotoCaptureTests: XCTestCase {
 
             XCTAssertEqual(historyStore.records.count, index + 1)
             let record = try XCTUnwrap(historyStore.records.first)
-            XCTAssertEqual(record.captureMode, .image)
+            XCTAssertEqual(record.captureMode, .camera)
 
             let savedImage = try XCTUnwrap(NSImage(contentsOfFile: record.imagePath))
             try assertUprightPortrait(savedImage)
@@ -523,21 +544,22 @@ final class PhotoCaptureTests: XCTestCase {
         }
     }
 
-    func testOrientedPhotoIsUprightForOCRAndStoresExtractedText() async throws {
+    func testOrientedPhotoIsUprightAsCameraImageEvenWhenOCRModeIsActive() async throws {
         preferences.clipboardMode = .ocrText
         let data = try makeImageData(type: .jpeg, orientation: 6)
         XCTAssertTrue(pasteboard.setData(data, forType: NSPasteboard.PasteboardType(UTType.jpeg.identifier)))
 
         await selectAndWaitForRecord(from: pasteboard, expectedCount: 1)
 
-        XCTAssertEqual(ocrService.receivedPixelSize?.width, 30)
-        XCTAssertEqual(ocrService.receivedPixelSize?.height, 40)
-        XCTAssertEqual(clipboardPasteboard.string(forType: .string), "Recognized text")
+        XCTAssertNil(ocrService.receivedPixelSize)
+        XCTAssertNil(clipboardPasteboard.string(forType: .string))
         let record = try XCTUnwrap(historyStore.records.first)
-        XCTAssertEqual(record.extractedText, "Recognized text")
-        XCTAssertEqual(record.captureMode, .ocrText)
+        XCTAssertNil(record.extractedText)
+        XCTAssertEqual(record.captureMode, .camera)
         let savedImage = try XCTUnwrap(NSImage(contentsOfFile: record.imagePath))
         try assertUprightPortrait(savedImage)
+        let clipboardImage = try XCTUnwrap(NSImage(pasteboard: clipboardPasteboard))
+        try assertUprightPortrait(clipboardImage)
     }
 
     func testUnreadableImageDataProducesFailedRecord() async throws {
@@ -659,6 +681,45 @@ final class PhotoCaptureTests: XCTestCase {
         guard case .ready = annotationCoordinator.availability else {
             return XCTFail("Expected the camera photo to be eligible for annotation")
         }
+    }
+
+    func testMultiImageHEICPhotoUsesPrimaryImageInsteadOfBeingRejectedAsScan() async throws {
+        let data = try makeMultiImageHEICData()
+        let source = try XCTUnwrap(CGImageSourceCreateWithData(data as CFData, nil))
+        XCTAssertEqual(CGImageSourceGetCount(source), 2)
+        XCTAssertEqual(CGImageSourceGetPrimaryImageIndex(source), 0)
+        XCTAssertTrue(pasteboard.setData(data, forType: NSPasteboard.PasteboardType(UTType.heic.identifier)))
+
+        await selectAndWaitForRecord(from: pasteboard, expectedCount: 1)
+
+        let record = try XCTUnwrap(historyStore.records.first)
+        XCTAssertNotEqual(record.imagePath, "Capture failed")
+        XCTAssertEqual(record.uploadStatus, .skipped)
+        XCTAssertEqual(record.captureMode, .camera)
+        let savedImage = try XCTUnwrap(NSImage(contentsOfFile: record.imagePath))
+        XCTAssertEqual(try pixelSize(of: savedImage).width, 40)
+        XCTAssertEqual(try pixelSize(of: savedImage).height, 30)
+        let clipboardImage = try XCTUnwrap(NSImage(pasteboard: clipboardPasteboard))
+        XCTAssertEqual(try pixelSize(of: clipboardImage).width, 40)
+        XCTAssertEqual(try pixelSize(of: clipboardImage).height, 30)
+    }
+
+    func testMultiPageTIFFProducesFailedRecordWithoutTruncation() async throws {
+        let tiffData = try makeMultiPageTIFFData(pageCount: 2)
+        XCTAssertTrue(pasteboard.setData(tiffData, forType: .tiff))
+
+        await selectAndWaitForRecord(from: pasteboard, expectedCount: 1)
+
+        let record = try XCTUnwrap(historyStore.records.first)
+        XCTAssertEqual(record.imagePath, "Capture failed")
+        XCTAssertEqual(record.uploadStatus, .failed)
+        XCTAssertEqual(
+            record.errorMessage,
+            "The imported document has 2 pages; multi-page scans are not supported."
+        )
+        XCTAssertTrue(try storedFiles().isEmpty)
+        XCTAssertTrue(notifications.savedPaths.isEmpty)
+        XCTAssertFalse(clipboardPasteboard.canReadItem(withDataConformingToTypes: NSImage.imageTypes))
     }
 
     func testMultiPagePDFProducesFailedRecordWithoutTruncation() async throws {

@@ -102,6 +102,16 @@ final class PhotoImportService {
         }.value
     }
 
+    private static func isMultiPageDocumentContainer(_ source: CGImageSource) -> Bool {
+        guard let typeIdentifier = CGImageSourceGetType(source) as String?,
+              let type = UTType(typeIdentifier) else {
+            return false
+        }
+        // PDF pages and TIFF pages are document/scan containers. Multi-image JPEG/HEIC/HEIF
+        // photos are handled by decoding their primary image instead.
+        return type.conforms(to: .pdf) || type.conforms(to: .tiff)
+    }
+
     func decodeImage(data: Data) throws -> NSImage {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil) else {
             throw PhotoImportError.unreadableImage
@@ -110,11 +120,19 @@ final class PhotoImportService {
         guard pageCount > 0 else {
             throw PhotoImportError.unreadableImage
         }
-        guard pageCount == 1 else {
+        if pageCount > 1 && Self.isMultiPageDocumentContainer(source) {
             throw PhotoImportError.multiPageDocument(pageCount)
         }
 
-        let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+        // HEIF files can contain auxiliary images, and JPEG files can contain embedded
+        // images. ImageIO exposes the file's primary image index (zero for non-HEIF formats);
+        // use that image rather than rejecting an otherwise normal photo as a scan.
+        let primaryIndex = CGImageSourceGetPrimaryImageIndex(source)
+        guard primaryIndex < pageCount else {
+            throw PhotoImportError.unreadableImage
+        }
+
+        let properties = CGImageSourceCopyPropertiesAtIndex(source, primaryIndex, nil) as? [CFString: Any]
         let pixelWidth = (properties?[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue ?? 0
         let pixelHeight = (properties?[kCGImagePropertyPixelHeight] as? NSNumber)?.intValue ?? 0
         let maxPixelSize = max(pixelWidth, pixelHeight)
@@ -128,7 +146,7 @@ final class PhotoImportService {
             options[kCGImageSourceThumbnailMaxPixelSize] = maxPixelSize
         }
 
-        guard let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
+        guard let cgImage = CGImageSourceCreateThumbnailAtIndex(source, primaryIndex, options as CFDictionary) else {
             throw PhotoImportError.unreadableImage
         }
         return NSImage(
