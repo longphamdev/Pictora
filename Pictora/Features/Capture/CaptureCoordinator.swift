@@ -37,8 +37,14 @@ final class CaptureCoordinator {
 
     func capture(kind: CaptureKind) async {
         guard permissionService.currentStatus() == .granted else {
-            recordCaptureFailure(
-                errorMessage: "Screen Recording permission is required before capture can be used."
+            historyStore.add(
+                CaptureRecord(
+                    imagePath: "Capture blocked",
+                    extractedText: nil,
+                    uploadedRemotePath: nil,
+                    uploadStatus: .failed,
+                    errorMessage: "Screen Recording permission is required before capture can be used."
+                )
             )
             return
         }

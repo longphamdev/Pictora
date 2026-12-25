@@ -49,16 +49,4 @@ final class PhotoImportRequestor: NSResponder, NSServicesMenuRequestor {
         return true
     }
 
-    func handleSelection(from pasteboard: NSPasteboard) async -> Bool {
-        guard importService.canRead(from: pasteboard) else {
-            return false
-        }
-        do {
-            let payload = try importService.readPayload(from: pasteboard)
-            await coordinator.capturePhoto(payload: payload, importService: importService)
-        } catch {
-            await coordinator.capturePhotoFailed(error: error)
-        }
-        return true
-    }
 }

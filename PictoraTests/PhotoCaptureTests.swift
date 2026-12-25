@@ -205,23 +205,36 @@ final class PhotoCaptureTests: XCTestCase {
         XCTAssertGreaterThan(colors.bottom.2, 180, "bottom should be blue, got \(colors.bottom)", file: file, line: line)
     }
 
-    func testReadSelectionAcceptsImageOnPrivatePasteboardAndProcessesCapture() async throws {
-        let imageData = try makeImageData(type: .png)
-        XCTAssertTrue(pasteboard.setData(imageData, forType: .png))
-
-        let expectation = expectation(description: "capture record added")
+    private func selectAndWaitForRecord(
+        from pasteboard: NSPasteboard,
+        expectedCount: Int,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) async {
+        let expectation = expectation(description: "capture record \(expectedCount)")
         var cancellable: AnyCancellable?
         cancellable = historyStore.$records
-            .dropFirst()
             .sink { records in
-                if records.count == 1 {
+                if records.count >= expectedCount {
                     expectation.fulfill()
                 }
             }
 
-        XCTAssertTrue(requestor.readSelection(from: pasteboard))
+        let handled = requestor.readSelection(from: pasteboard)
+        guard handled else {
+            cancellable?.cancel()
+            XCTFail("readSelection declined a supported image pasteboard", file: file, line: line)
+            return
+        }
         await fulfillment(of: [expectation], timeout: 5)
         cancellable?.cancel()
+    }
+
+    func testReadSelectionAcceptsImageOnPrivatePasteboardAndProcessesCapture() async throws {
+        let imageData = try makeImageData(type: .png)
+        XCTAssertTrue(pasteboard.setData(imageData, forType: .png))
+
+        await selectAndWaitForRecord(from: pasteboard, expectedCount: 1)
 
         let record = try XCTUnwrap(historyStore.records.first)
         XCTAssertEqual(historyStore.records.count, 1)
@@ -237,13 +250,43 @@ final class PhotoCaptureTests: XCTestCase {
         XCTAssertNotNil(NSImage(pasteboard: clipboardPasteboard))
     }
 
+    func testFileURLPhotoIsSecuredBeforeReadSelectionReturns() async throws {
+        let sourceURL = home.deletingLastPathComponent().appendingPathComponent("incoming-photo.jpg")
+        let imageData = try makeImageData(type: .jpeg)
+        try imageData.write(to: sourceURL)
+        pasteboard.clearContents()
+        XCTAssertTrue(pasteboard.writeObjects([sourceURL as NSURL]))
+
+        let expectation = expectation(description: "capture record added")
+        var cancellable: AnyCancellable?
+        cancellable = historyStore.$records
+            .dropFirst()
+            .sink { records in
+                if records.count == 1 {
+                    expectation.fulfill()
+                }
+            }
+
+        XCTAssertTrue(requestor.readSelection(from: pasteboard))
+        try FileManager.default.removeItem(at: sourceURL)
+        await fulfillment(of: [expectation], timeout: 5)
+        cancellable?.cancel()
+
+        let record = try XCTUnwrap(historyStore.records.first)
+        XCTAssertNotEqual(record.imagePath, "Capture failed")
+        XCTAssertEqual(record.uploadStatus, .skipped)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: record.imagePath))
+        let savedImage = try XCTUnwrap(NSImage(contentsOfFile: record.imagePath))
+        XCTAssertEqual(try pixelSize(of: savedImage).width, 40)
+        XCTAssertEqual(try pixelSize(of: savedImage).height, 30)
+    }
+
     func testPhotoImportWorksWithoutScreenRecordingPermission() async throws {
         let imageData = try makeImageData(type: .png)
         XCTAssertTrue(pasteboard.setData(imageData, forType: .png))
 
-        let handled = await requestor.handleSelection(from: pasteboard)
+        await selectAndWaitForRecord(from: pasteboard, expectedCount: 1)
 
-        XCTAssertTrue(handled)
         XCTAssertEqual(historyStore.records.count, 1)
         let record = try XCTUnwrap(historyStore.records.first)
         XCTAssertNotEqual(record.imagePath, "Capture failed")
@@ -255,7 +298,7 @@ final class PhotoCaptureTests: XCTestCase {
         await coordinator.capture(kind: .fullScreen)
 
         let record = try XCTUnwrap(historyStore.records.first)
-        XCTAssertEqual(record.imagePath, "Capture failed")
+        XCTAssertEqual(record.imagePath, "Capture blocked")
         XCTAssertEqual(record.uploadStatus, .failed)
         XCTAssertEqual(record.errorMessage, "Screen Recording permission is required before capture can be used.")
         XCTAssertTrue(try storedFiles().isEmpty)
@@ -273,9 +316,8 @@ final class PhotoCaptureTests: XCTestCase {
             pasteboard.clearContents()
             XCTAssertTrue(pasteboard.setData(data, forType: format.1))
 
-            let handled = await requestor.handleSelection(from: pasteboard)
+            await selectAndWaitForRecord(from: pasteboard, expectedCount: index + 1)
 
-            XCTAssertTrue(handled)
             XCTAssertEqual(historyStore.records.count, index + 1)
             let record = try XCTUnwrap(historyStore.records.first)
             XCTAssertEqual(record.captureMode, .image)
@@ -307,9 +349,8 @@ final class PhotoCaptureTests: XCTestCase {
         let data = try makeImageData(type: .jpeg, orientation: 6)
         XCTAssertTrue(pasteboard.setData(data, forType: NSPasteboard.PasteboardType(UTType.jpeg.identifier)))
 
-        let handled = await requestor.handleSelection(from: pasteboard)
+        await selectAndWaitForRecord(from: pasteboard, expectedCount: 1)
 
-        XCTAssertTrue(handled)
         XCTAssertEqual(ocrService.receivedPixelSize?.width, 30)
         XCTAssertEqual(ocrService.receivedPixelSize?.height, 40)
         XCTAssertEqual(clipboardPasteboard.string(forType: .string), "Recognized text")
@@ -323,9 +364,8 @@ final class PhotoCaptureTests: XCTestCase {
     func testUnreadableImageDataProducesFailedRecord() async throws {
         XCTAssertTrue(pasteboard.setData(Data("not an image".utf8), forType: .png))
 
-        let handled = await requestor.handleSelection(from: pasteboard)
+        await selectAndWaitForRecord(from: pasteboard, expectedCount: 1)
 
-        XCTAssertTrue(handled)
         let record = try XCTUnwrap(historyStore.records.first)
         XCTAssertEqual(record.imagePath, "Capture failed")
         XCTAssertEqual(record.uploadStatus, .failed)
@@ -350,8 +390,6 @@ final class PhotoCaptureTests: XCTestCase {
         pasteboard.clearContents()
         XCTAssertTrue(pasteboard.setString("plain text", forType: .string))
         XCTAssertFalse(requestor.readSelection(from: pasteboard))
-        let handled = await requestor.handleSelection(from: pasteboard)
-        XCTAssertFalse(handled)
         XCTAssertTrue(historyStore.records.isEmpty)
         XCTAssertTrue(try storedFiles().isEmpty)
     }

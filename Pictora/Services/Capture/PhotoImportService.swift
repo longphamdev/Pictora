@@ -5,7 +5,6 @@ import UniformTypeIdentifiers
 
 enum PhotoImportPayload {
     case data(Data)
-    case fileURL(URL)
 }
 
 enum PhotoImportError: LocalizedError {
@@ -55,15 +54,22 @@ final class PhotoImportService {
         let types = pasteboard.types ?? []
 
         if types.contains(.fileURL) {
-            if let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: nil) as? [URL],
-               let url = urls.first {
-                return .fileURL(url)
+            let url: URL?
+            if let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: nil) as? [URL] {
+                url = urls.first
+            } else if let urlString = pasteboard.string(forType: .fileURL) {
+                url = URL(string: urlString)
+            } else {
+                url = nil
             }
-            if let urlString = pasteboard.string(forType: .fileURL),
-               let url = URL(string: urlString) {
-                return .fileURL(url)
+            guard let url else {
+                throw PhotoImportError.unreadableImage
             }
-            throw PhotoImportError.unreadableImage
+            do {
+                return .data(try Data(contentsOf: url))
+            } catch {
+                throw PhotoImportError.unreadableImage
+            }
         }
 
         let imageTypes = types.filter { type in
@@ -84,18 +90,10 @@ final class PhotoImportService {
 
     func loadImage(from payload: PhotoImportPayload) async throws -> NSImage {
         try await Task.detached(priority: .userInitiated) {
-            let data: Data
             switch payload {
-            case .data(let payloadData):
-                data = payloadData
-            case .fileURL(let url):
-                do {
-                    data = try Data(contentsOf: url)
-                } catch {
-                    throw PhotoImportError.unreadableImage
-                }
+            case .data(let data):
+                return try self.decodeImage(data: data)
             }
-            return try self.decodeImage(data: data)
         }.value
     }
 
