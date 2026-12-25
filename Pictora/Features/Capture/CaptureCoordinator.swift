@@ -68,7 +68,7 @@ final class CaptureCoordinator {
                 historyStore.add(
                     CaptureRecord(
                         imagePath: imageURL.path,
-                        thumbnailPath: thumbnailURL.path,
+                        thumbnailPath: thumbnailURL?.path,
                         extractedText: preferences.storeExtractedTextInHistory ? extractedText : nil,
                         uploadedRemotePath: uploadOutcome.remotePath,
                         uploadStatus: uploadOutcome.status,
