@@ -1,7 +1,11 @@
 import AppKit
 import Vision
 
-final class TextRecognitionService {
+protocol TextRecognizing {
+    func recognizeText(in image: NSImage) async throws -> String
+}
+
+final class TextRecognitionService: TextRecognizing {
     func recognizeText(in image: NSImage) async throws -> String {
         guard let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
             return ""

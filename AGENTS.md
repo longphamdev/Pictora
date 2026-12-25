@@ -26,6 +26,7 @@ xcodebuild test -project Pictora.xcodeproj -scheme Pictora -destination 'platfor
 ## Main flows
 
 - **Capture** (`CaptureCoordinator`): check Screen Recording permission -> `/usr/sbin/screencapture` -> save to disk -> clipboard output (OCR text or image) -> rclone upload if enabled -> history record.
+- **iPhone photo** (`PhotoImportRequestor` + `PhotoImportService`): the status menu's system Continuity Camera item (`NSMenuItem.importFromDeviceIdentifier`) asks the responder chain for a requestor; `AppDelegate.validRequestor` returns the requestor even with no key window. `readSelection(from:)` reads the private service pasteboard, decodes EXIF orientation upright with ImageIO (HEIC/JPEG/TIFF), and sends it through the same save/notify/clipboard/upload/history steps as a screen capture. It does not require Screen Recording permission. Cancelling on the phone never calls `readSelection`, so it leaves no record or file.
 - **Auto Type** (`AutoTypeController` -> `TypingEngine` -> `CGEventTextInjector`): types clipboard text into the focused app; needs Accessibility permission.
 - **Annotation**: opens the newest Image-mode capture from this session whose file still exists. Exports a new `-annotated` file and copies it to the clipboard; the original is untouched.
 

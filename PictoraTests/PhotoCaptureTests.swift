@@ -1,0 +1,358 @@
+import AppKit
+import Combine
+import ImageIO
+import UniformTypeIdentifiers
+import XCTest
+@testable import Pictora
+
+private final class PhotoTestHomeFileManager: FileManager {
+    let home: URL
+
+    init(home: URL) {
+        self.home = home
+        super.init()
+    }
+
+    override var homeDirectoryForCurrentUser: URL {
+        home
+    }
+}
+
+private struct DeniedScreenRecordingPermission: ScreenRecordingPermissionProviding {
+    func currentStatus() -> ScreenRecordingPermissionService.Status {
+        .denied
+    }
+}
+
+private final class SpyCaptureNotifications: CaptureNotificationSending {
+    var savedPaths: [String] = []
+    var uploadedFileNames: [String] = []
+    var failedUploadFileNames: [String] = []
+
+    func notifyCaptureSaved(localPath: String) {
+        savedPaths.append(localPath)
+    }
+
+    func notifyUploadSuccess(fileName: String, remotePath: String) {
+        uploadedFileNames.append(fileName)
+    }
+
+    func notifyUploadFailure(fileName: String, errorMessage: String) {
+        failedUploadFileNames.append(fileName)
+    }
+}
+
+private final class StubTextRecognitionService: TextRecognizing {
+    var receivedPixelSize: (width: Int, height: Int)?
+    var textToReturn = "Recognized text"
+
+    func recognizeText(in image: NSImage) async throws -> String {
+        if let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) {
+            receivedPixelSize = (cgImage.width, cgImage.height)
+        }
+        return textToReturn
+    }
+}
+
+@MainActor
+final class PhotoCaptureTests: XCTestCase {
+    private var home: URL!
+    private var capturesDirectory: URL!
+    private var defaults: UserDefaults!
+    private var defaultsSuiteName: String!
+    private var preferences: AppPreferences!
+    private var historyStore: CaptureHistoryStore!
+    private var pasteboard: NSPasteboard!
+    private var clipboardPasteboard: NSPasteboard!
+    private var clipboardService: ClipboardService!
+    private var notifications: SpyCaptureNotifications!
+    private var ocrService: StubTextRecognitionService!
+    private var coordinator: CaptureCoordinator!
+    private var requestor: PhotoImportRequestor!
+
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("PhotoCaptureTests-\(UUID().uuidString)", isDirectory: true)
+        home = root.appendingPathComponent("home", isDirectory: true)
+        capturesDirectory = root.appendingPathComponent("captures", isDirectory: true)
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: capturesDirectory, withIntermediateDirectories: true)
+
+        defaultsSuiteName = "PhotoCaptureTests-\(UUID().uuidString)"
+        defaults = UserDefaults(suiteName: defaultsSuiteName)
+        defaults.removePersistentDomain(forName: defaultsSuiteName)
+
+        let configStore = AppConfigStore(
+            fileManager: PhotoTestHomeFileManager(home: home),
+            defaults: defaults
+        )
+        preferences = AppPreferences(configStore: configStore)
+        preferences.localSaveDirectory = capturesDirectory.path
+        preferences.clipboardMode = .image
+        preferences.notificationsEnabled = true
+        preferences.shouldUploadToCloud = false
+        preferences.storeExtractedTextInHistory = true
+
+        historyStore = CaptureHistoryStore()
+        pasteboard = NSPasteboard(name: NSPasteboard.Name("PhotoCaptureTests-input-\(UUID().uuidString)"))
+        pasteboard.clearContents()
+        clipboardPasteboard = NSPasteboard(name: NSPasteboard.Name("PhotoCaptureTests-output-\(UUID().uuidString)"))
+        clipboardPasteboard.clearContents()
+        clipboardService = ClipboardService(pasteboard: clipboardPasteboard)
+        notifications = SpyCaptureNotifications()
+        ocrService = StubTextRecognitionService()
+        coordinator = CaptureCoordinator(
+            preferences: preferences,
+            historyStore: historyStore,
+            captureService: ScreenCaptureService(),
+            storageService: LocalStorageService(),
+            ocrService: ocrService,
+            clipboardService: clipboardService,
+            uploadService: RcloneUploadService(validator: RcloneConfigValidator()),
+            notificationService: notifications,
+            permissionService: DeniedScreenRecordingPermission()
+        )
+        requestor = PhotoImportRequestor(
+            coordinator: coordinator,
+            importService: PhotoImportService()
+        )
+    }
+
+    override func tearDownWithError() throws {
+        if let defaults, let defaultsSuiteName {
+            defaults.removePersistentDomain(forName: defaultsSuiteName)
+        }
+        defaults = nil
+        if let home {
+            try? FileManager.default.removeItem(at: home.deletingLastPathComponent())
+        }
+        try super.tearDownWithError()
+    }
+
+    private func makeRawImage(width: Int = 40, height: Int = 30) -> CGImage {
+        let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
+        let context = CGContext(
+            data: nil,
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bytesPerRow: 0,
+            space: colorSpace,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        )!
+        context.setFillColor(CGColor(red: 1, green: 0, blue: 0, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: width / 2, height: height))
+        context.setFillColor(CGColor(red: 0, green: 0, blue: 1, alpha: 1))
+        context.fill(CGRect(x: width / 2, y: 0, width: width - width / 2, height: height))
+        return context.makeImage()!
+    }
+
+    private func makeImageData(type: UTType, orientation: UInt32? = nil) throws -> Data {
+        let data = NSMutableData()
+        let destination = try XCTUnwrap(CGImageDestinationCreateWithData(data, type.identifier as CFString, 1, nil))
+        var properties: [CFString: Any] = [:]
+        if let orientation {
+            properties[kCGImagePropertyOrientation] = orientation
+        }
+        CGImageDestinationAddImage(destination, makeRawImage(), properties as CFDictionary)
+        XCTAssertTrue(CGImageDestinationFinalize(destination))
+        return data as Data
+    }
+
+    private func storedFiles() throws -> [String] {
+        try FileManager.default.contentsOfDirectory(atPath: capturesDirectory.path).sorted()
+    }
+
+    private func pixelSize(of image: NSImage) throws -> (width: Int, height: Int) {
+        let cgImage = try XCTUnwrap(image.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        return (cgImage.width, cgImage.height)
+    }
+
+    private func pixelColors(of image: NSImage) throws -> (top: (Int, Int, Int), bottom: (Int, Int, Int), width: Int, height: Int) {
+        let cgImage = try XCTUnwrap(image.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        let width = cgImage.width
+        let height = cgImage.height
+        let bytesPerRow = width * 4
+        var buffer = [UInt8](repeating: 0, count: bytesPerRow * height)
+        let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
+        buffer.withUnsafeMutableBytes { raw in
+            let context = CGContext(
+                data: raw.baseAddress,
+                width: width,
+                height: height,
+                bitsPerComponent: 8,
+                bytesPerRow: bytesPerRow,
+                space: colorSpace,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            )!
+            context.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
+        }
+        func color(x: Int, y: Int) -> (Int, Int, Int) {
+            let offset = y * bytesPerRow + x * 4
+            return (Int(buffer[offset]), Int(buffer[offset + 1]), Int(buffer[offset + 2]))
+        }
+        return (color(x: width / 2, y: 5), color(x: width / 2, y: height - 5), width, height)
+    }
+
+    private func assertUprightPortrait(_ image: NSImage, file: StaticString = #filePath, line: UInt = #line) throws {
+        let colors = try pixelColors(of: image)
+        XCTAssertEqual(colors.width, 30, file: file, line: line)
+        XCTAssertEqual(colors.height, 40, file: file, line: line)
+        XCTAssertGreaterThan(colors.top.0, 180, "top should be red, got \(colors.top)", file: file, line: line)
+        XCTAssertLessThan(colors.top.2, 100, "top should be red, got \(colors.top)", file: file, line: line)
+        XCTAssertLessThan(colors.bottom.0, 100, "bottom should be blue, got \(colors.bottom)", file: file, line: line)
+        XCTAssertGreaterThan(colors.bottom.2, 180, "bottom should be blue, got \(colors.bottom)", file: file, line: line)
+    }
+
+    func testReadSelectionAcceptsImageOnPrivatePasteboardAndProcessesCapture() async throws {
+        let imageData = try makeImageData(type: .png)
+        XCTAssertTrue(pasteboard.setData(imageData, forType: .png))
+
+        let expectation = expectation(description: "capture record added")
+        var cancellable: AnyCancellable?
+        cancellable = historyStore.$records
+            .dropFirst()
+            .sink { records in
+                if records.count == 1 {
+                    expectation.fulfill()
+                }
+            }
+
+        XCTAssertTrue(requestor.readSelection(from: pasteboard))
+        await fulfillment(of: [expectation], timeout: 5)
+        cancellable?.cancel()
+
+        let record = try XCTUnwrap(historyStore.records.first)
+        XCTAssertEqual(historyStore.records.count, 1)
+        XCTAssertEqual(record.uploadStatus, .skipped)
+        XCTAssertEqual(record.captureMode, .image)
+        XCTAssertTrue(record.imagePath.hasPrefix(capturesDirectory.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: record.imagePath))
+        let thumbnailPath = try XCTUnwrap(record.thumbnailPath)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: thumbnailPath))
+        XCTAssertEqual(notifications.savedPaths, [record.imagePath])
+        XCTAssertEqual(try storedFiles().count, 2)
+        XCTAssertTrue(clipboardPasteboard.canReadItem(withDataConformingToTypes: NSImage.imageTypes))
+        XCTAssertNotNil(NSImage(pasteboard: clipboardPasteboard))
+    }
+
+    func testPhotoImportWorksWithoutScreenRecordingPermission() async throws {
+        let imageData = try makeImageData(type: .png)
+        XCTAssertTrue(pasteboard.setData(imageData, forType: .png))
+
+        let handled = await requestor.handleSelection(from: pasteboard)
+
+        XCTAssertTrue(handled)
+        XCTAssertEqual(historyStore.records.count, 1)
+        let record = try XCTUnwrap(historyStore.records.first)
+        XCTAssertNotEqual(record.imagePath, "Capture failed")
+        XCTAssertEqual(record.uploadStatus, .skipped)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: record.imagePath))
+    }
+
+    func testScreenCaptureStillRequiresScreenRecordingPermission() async throws {
+        await coordinator.capture(kind: .fullScreen)
+
+        let record = try XCTUnwrap(historyStore.records.first)
+        XCTAssertEqual(record.imagePath, "Capture failed")
+        XCTAssertEqual(record.uploadStatus, .failed)
+        XCTAssertEqual(record.errorMessage, "Screen Recording permission is required before capture can be used.")
+        XCTAssertTrue(try storedFiles().isEmpty)
+    }
+
+    func testNonDefaultEXIFOrientationIsSavedThumbnailClipboardAndAnnotationUpright() async throws {
+        let formats: [(UTType, NSPasteboard.PasteboardType)] = [
+            (.jpeg, NSPasteboard.PasteboardType(UTType.jpeg.identifier)),
+            (.heic, NSPasteboard.PasteboardType(UTType.heic.identifier)),
+            (.tiff, NSPasteboard.PasteboardType(UTType.tiff.identifier))
+        ]
+
+        for (index, format) in formats.enumerated() {
+            let data = try makeImageData(type: format.0, orientation: 6)
+            pasteboard.clearContents()
+            XCTAssertTrue(pasteboard.setData(data, forType: format.1))
+
+            let handled = await requestor.handleSelection(from: pasteboard)
+
+            XCTAssertTrue(handled)
+            XCTAssertEqual(historyStore.records.count, index + 1)
+            let record = try XCTUnwrap(historyStore.records.first)
+            XCTAssertEqual(record.captureMode, .image)
+
+            let savedImage = try XCTUnwrap(NSImage(contentsOfFile: record.imagePath))
+            try assertUprightPortrait(savedImage)
+
+            let thumbnailPath = try XCTUnwrap(record.thumbnailPath)
+            let thumbnail = try XCTUnwrap(NSImage(contentsOfFile: thumbnailPath))
+            let thumbnailSize = try pixelSize(of: thumbnail)
+            XCTAssertLessThan(thumbnailSize.width, thumbnailSize.height)
+
+            let clipboardImage = try XCTUnwrap(NSImage(pasteboard: clipboardPasteboard))
+            try assertUprightPortrait(clipboardImage)
+        }
+
+        let annotationCoordinator = AnnotationCoordinator(
+            historyStore: historyStore,
+            exportService: AnnotationExportService(clipboardService: clipboardService)
+        )
+        annotationCoordinator.refreshAvailability()
+        guard case .ready = annotationCoordinator.availability else {
+            return XCTFail("Expected the imported photo to be available for annotation")
+        }
+    }
+
+    func testOrientedPhotoIsUprightForOCRAndStoresExtractedText() async throws {
+        preferences.clipboardMode = .ocrText
+        let data = try makeImageData(type: .jpeg, orientation: 6)
+        XCTAssertTrue(pasteboard.setData(data, forType: NSPasteboard.PasteboardType(UTType.jpeg.identifier)))
+
+        let handled = await requestor.handleSelection(from: pasteboard)
+
+        XCTAssertTrue(handled)
+        XCTAssertEqual(ocrService.receivedPixelSize?.width, 30)
+        XCTAssertEqual(ocrService.receivedPixelSize?.height, 40)
+        XCTAssertEqual(clipboardPasteboard.string(forType: .string), "Recognized text")
+        let record = try XCTUnwrap(historyStore.records.first)
+        XCTAssertEqual(record.extractedText, "Recognized text")
+        XCTAssertEqual(record.captureMode, .ocrText)
+        let savedImage = try XCTUnwrap(NSImage(contentsOfFile: record.imagePath))
+        try assertUprightPortrait(savedImage)
+    }
+
+    func testUnreadableImageDataProducesFailedRecord() async throws {
+        XCTAssertTrue(pasteboard.setData(Data("not an image".utf8), forType: .png))
+
+        let handled = await requestor.handleSelection(from: pasteboard)
+
+        XCTAssertTrue(handled)
+        let record = try XCTUnwrap(historyStore.records.first)
+        XCTAssertEqual(record.imagePath, "Capture failed")
+        XCTAssertEqual(record.uploadStatus, .failed)
+        XCTAssertNotNil(record.errorMessage)
+        XCTAssertEqual(record.errorMessage, "The imported photo could not be read.")
+        XCTAssertTrue(try storedFiles().isEmpty)
+        XCTAssertTrue(notifications.savedPaths.isEmpty)
+        XCTAssertFalse(clipboardPasteboard.canReadItem(withDataConformingToTypes: NSImage.imageTypes))
+    }
+
+    func testAppDelegateExposesContinuityCameraRequestorSelector() {
+        XCTAssertTrue(AppDelegate.instancesRespond(to: NSSelectorFromString("validRequestorForSendType:returnType:")))
+    }
+
+    func testUnsupportedTypesAreDeclined() async throws {
+        XCTAssertNil(requestor.validRequestor(forSendType: nil, returnType: .string))
+        XCTAssertNil(requestor.validRequestor(forSendType: nil, returnType: nil))
+        XCTAssertNotNil(requestor.validRequestor(forSendType: nil, returnType: .png))
+        XCTAssertNotNil(requestor.validRequestor(forSendType: nil, returnType: NSPasteboard.PasteboardType("public.heic")))
+        XCTAssertNotNil(requestor.validRequestor(forSendType: nil, returnType: .tiff))
+
+        pasteboard.clearContents()
+        XCTAssertTrue(pasteboard.setString("plain text", forType: .string))
+        XCTAssertFalse(requestor.readSelection(from: pasteboard))
+        let handled = await requestor.handleSelection(from: pasteboard)
+        XCTAssertFalse(handled)
+        XCTAssertTrue(historyStore.records.isEmpty)
+        XCTAssertTrue(try storedFiles().isEmpty)
+    }
+}

@@ -3,26 +3,28 @@ import Foundation
 
 @MainActor
 final class CaptureCoordinator {
-    private let permissionService = ScreenRecordingPermissionService()
+    private let permissionService: ScreenRecordingPermissionProviding
     private let preferences: AppPreferences
     private let historyStore: CaptureHistoryStore
     private let captureService: ScreenCaptureService
     private let storageService: LocalStorageService
-    private let ocrService: TextRecognitionService
+    private let ocrService: TextRecognizing
     let clipboardService: ClipboardService
     private let uploadService: RcloneUploadService
-    private let notificationService: UserNotificationService
+    private let notificationService: CaptureNotificationSending
 
     init(
         preferences: AppPreferences,
         historyStore: CaptureHistoryStore,
         captureService: ScreenCaptureService,
         storageService: LocalStorageService,
-        ocrService: TextRecognitionService,
+        ocrService: TextRecognizing,
         clipboardService: ClipboardService,
         uploadService: RcloneUploadService,
-        notificationService: UserNotificationService
+        notificationService: CaptureNotificationSending,
+        permissionService: ScreenRecordingPermissionProviding? = nil
     ) {
+        self.permissionService = permissionService ?? ScreenRecordingPermissionService()
         self.preferences = preferences
         self.historyStore = historyStore
         self.captureService = captureService
@@ -35,24 +37,37 @@ final class CaptureCoordinator {
 
     func capture(kind: CaptureKind) async {
         guard permissionService.currentStatus() == .granted else {
-            await MainActor.run {
-                historyStore.add(
-                    CaptureRecord(
-                        imagePath: "Capture blocked",
-                        extractedText: nil,
-                        uploadedRemotePath: nil,
-                        uploadStatus: .failed,
-                        errorMessage: "Screen Recording permission is required before capture can be used."
-                    )
-                )
-            }
+            recordCaptureFailure(
+                errorMessage: "Screen Recording permission is required before capture can be used."
+            )
             return
         }
 
+        do {
+            let image = try await captureService.captureImage(kind: kind)
+            await processCapturedImage(image)
+        } catch {
+            recordCaptureFailure(error: error)
+        }
+    }
+
+    func capturePhoto(payload: PhotoImportPayload, importService: PhotoImportService) async {
+        do {
+            let image = try await importService.loadImage(from: payload)
+            await processCapturedImage(image)
+        } catch {
+            recordCaptureFailure(error: error)
+        }
+    }
+
+    func capturePhotoFailed(error: Error) async {
+        recordCaptureFailure(error: error)
+    }
+
+    private func processCapturedImage(_ image: NSImage) async {
         let originalClipboardMode = preferences.clipboardMode
 
         do {
-            let image = try await captureService.captureImage(kind: kind)
             let result = try await storageService.save(image: image, directoryPath: preferences.localSaveDirectory)
             let imageURL = result.url
             let thumbnailURL = result.thumbnailURL
@@ -78,18 +93,24 @@ final class CaptureCoordinator {
                 )
             }
         } catch {
-            await MainActor.run {
-                historyStore.add(
-                    CaptureRecord(
-                        imagePath: "Capture failed",
-                        extractedText: nil,
-                        uploadedRemotePath: nil,
-                        uploadStatus: .failed,
-                        errorMessage: error.localizedDescription
-                    )
-                )
-            }
+            recordCaptureFailure(error: error)
         }
+    }
+
+    private func recordCaptureFailure(error: Error) {
+        recordCaptureFailure(errorMessage: error.localizedDescription)
+    }
+
+    private func recordCaptureFailure(errorMessage: String) {
+        historyStore.add(
+            CaptureRecord(
+                imagePath: "Capture failed",
+                extractedText: nil,
+                uploadedRemotePath: nil,
+                uploadStatus: .failed,
+                errorMessage: errorMessage
+            )
+        )
     }
 
     private func handleClipboardOutput(image: NSImage, mode: CaptureClipboardMode) async throws -> String? {

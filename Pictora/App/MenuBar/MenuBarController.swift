@@ -33,6 +33,10 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         fullScreenItem.keyEquivalentModifierMask = appState.preferences.fullScreenCaptureShortcut.modifiers
         menu.addItem(fullScreenItem)
 
+        let takePhotoItem = NSMenuItem(title: "Take Photo", action: nil, keyEquivalent: "")
+        takePhotoItem.identifier = NSMenuItem.importFromDeviceIdentifier
+        menu.addItem(takePhotoItem)
+
         menu.addItem(.separator())
         menu.addItem(autoTypeStatusItem)
         menu.addItem(autoTypeShortcutItem)
@@ -47,7 +51,11 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         menu.addItem(NSMenuItem(title: "Settings", action: #selector(showSettings), keyEquivalent: ","))
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Quit Pictora", action: #selector(quit), keyEquivalent: "q"))
-        menu.items.forEach { $0.target = self }
+        menu.items.forEach { item in
+            if item.identifier != NSMenuItem.importFromDeviceIdentifier {
+                item.target = self
+            }
+        }
         updateToggleStates()
         statusItem.menu = menu
     }

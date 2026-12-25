@@ -62,6 +62,9 @@
 		TEST00010000000000000005 /* GlobalHotKeyManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST00020000000000000005 /* GlobalHotKeyManagerTests.swift */; };
 		TEST000100000000000000A1 /* AnnotationRendererTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST000200000000000000A1 /* AnnotationRendererTests.swift */; };
 		TEST000100000000000000A2 /* LocalStorageServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TEST000200000000000000A2 /* LocalStorageServiceTests.swift */; };
+		A1B2C3D4E5F60718293A4B02 /* PhotoImportService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B01 /* PhotoImportService.swift */; };
+		A1B2C3D4E5F60718293A4B04 /* PhotoImportRequestor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B03 /* PhotoImportRequestor.swift */; };
+		A1B2C3D4E5F60718293A4B06 /* PhotoCaptureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B05 /* PhotoCaptureTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -132,6 +135,9 @@
 		TEST00020000000000000005 /* GlobalHotKeyManagerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = GlobalHotKeyManagerTests.swift; path = PictoraTests/GlobalHotKeyManagerTests.swift; sourceTree = "<group>"; };
 		TEST000200000000000000A1 /* AnnotationRendererTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AnnotationRendererTests.swift; path = PictoraTests/AnnotationRendererTests.swift; sourceTree = "<group>"; };
 		TEST000200000000000000A2 /* LocalStorageServiceTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LocalStorageServiceTests.swift; path = PictoraTests/LocalStorageServiceTests.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A4B01 /* PhotoImportService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PhotoImportService.swift; path = Pictora/Services/Capture/PhotoImportService.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A4B03 /* PhotoImportRequestor.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PhotoImportRequestor.swift; path = Pictora/Features/Capture/PhotoImportRequestor.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A4B05 /* PhotoCaptureTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PhotoCaptureTests.swift; path = PictoraTests/PhotoCaptureTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -199,6 +205,8 @@
 				C72349D7AC21D81F68882455 /* OnboardingViewModel.swift */,
 				038083EB6BB41CE8DBEA222E /* CaptureRecord.swift */,
 				C7C5EAA0928EC72EC2528044 /* ScreenCaptureService.swift */,
+				A1B2C3D4E5F60718293A4B01 /* PhotoImportService.swift */,
+				A1B2C3D4E5F60718293A4B03 /* PhotoImportRequestor.swift */,
 				3267D49CB13F8D21A9602E4F /* TextRecognitionService.swift */,
 				7183E33EE736812F2BC8E4F7 /* ScreenRecordingPermissionService.swift */,
 				650740C1E53DEBC14F27F2EC /* LocalStorageService.swift */,
@@ -244,6 +252,7 @@
 				TEST00020000000000000005 /* GlobalHotKeyManagerTests.swift */,
 				TEST000200000000000000A1 /* AnnotationRendererTests.swift */,
 				TEST000200000000000000A2 /* LocalStorageServiceTests.swift */,
+				A1B2C3D4E5F60718293A4B05 /* PhotoCaptureTests.swift */,
 			);
 			name = PictoraTests;
 			sourceTree = SOURCE_ROOT;
@@ -406,6 +415,7 @@
 				TEST00010000000000000005 /* GlobalHotKeyManagerTests.swift in Sources */,
 				TEST000100000000000000A1 /* AnnotationRendererTests.swift in Sources */,
 				TEST000100000000000000A2 /* LocalStorageServiceTests.swift in Sources */,
+				A1B2C3D4E5F60718293A4B06 /* PhotoCaptureTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -429,6 +439,8 @@
 				E49AA8B69F5D661E8351FCAA /* OnboardingViewModel.swift in Sources */,
 				225D004581372271E6FE92A5 /* CaptureRecord.swift in Sources */,
 				5ADBACD198AD80378DBFB2CA /* ScreenCaptureService.swift in Sources */,
+				A1B2C3D4E5F60718293A4B02 /* PhotoImportService.swift in Sources */,
+				A1B2C3D4E5F60718293A4B04 /* PhotoImportRequestor.swift in Sources */,
 				52D0398AE16F89BEDB69156D /* TextRecognitionService.swift in Sources */,
 				26FED1A01962B6929815D460 /* ScreenRecordingPermissionService.swift in Sources */,
 				769D914DFC52D24384DE59DC /* LocalStorageService.swift in Sources */,

@@ -2,7 +2,13 @@ import AppKit
 import Foundation
 import UserNotifications
 
-final class UserNotificationService: NSObject, UNUserNotificationCenterDelegate {
+protocol CaptureNotificationSending {
+    func notifyCaptureSaved(localPath: String)
+    func notifyUploadSuccess(fileName: String, remotePath: String)
+    func notifyUploadFailure(fileName: String, errorMessage: String)
+}
+
+final class UserNotificationService: NSObject, UNUserNotificationCenterDelegate, CaptureNotificationSending {
     override init() {
         super.init()
 

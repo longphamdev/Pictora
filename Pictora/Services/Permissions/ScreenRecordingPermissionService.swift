@@ -2,8 +2,12 @@ import AppKit
 import CoreGraphics
 import Foundation
 
+protocol ScreenRecordingPermissionProviding {
+    func currentStatus() -> ScreenRecordingPermissionService.Status
+}
+
 @MainActor
-final class ScreenRecordingPermissionService {
+final class ScreenRecordingPermissionService: ScreenRecordingPermissionProviding {
     enum Status {
         case granted
         case denied

@@ -36,6 +36,15 @@ struct SettingsRootView: View {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     fileprivate var appState: AppState?
+    private var photoImportRequestor: PhotoImportRequestor?
+
+    @MainActor @objc func validRequestor(
+        forSendType sendType: NSPasteboard.PasteboardType?,
+        returnType: NSPasteboard.PasteboardType?
+    ) -> Any? {
+        guard let photoImportRequestor else { return nil }
+        return photoImportRequestor.validRequestor(forSendType: sendType, returnType: returnType)
+    }
 
     private var wasLaunchedAtLogin: Bool {
         let userInfo = NSAppleEventManager.shared().currentAppleEvent?.paramDescriptor(forKeyword: keyAEPropData)
@@ -58,6 +67,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let notificationService = UserNotificationService()
         let autoTypeController = AutoTypeController(clipboardService: clipboardService)
         let captureService = ScreenCaptureService()
+        let photoImportService = PhotoImportService()
         let captureCoordinator = CaptureCoordinator(
             preferences: preferences,
             historyStore: historyStore,
@@ -67,6 +77,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             clipboardService: clipboardService,
             uploadService: uploadService,
             notificationService: notificationService
+        )
+        photoImportRequestor = PhotoImportRequestor(
+            coordinator: captureCoordinator,
+            importService: photoImportService
         )
         let annotationExportService = AnnotationExportService(
             clipboardService: clipboardService
